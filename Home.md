@@ -176,6 +176,9 @@ it, and let obsolete parallel systems collapse.
 - PR #218 converted architecture records toward class-owned contracts and added
   hierarchy/source-graph facts.
 - PR #219 added source-graph discovery for class-owned contract objects.
+- PR #220 collapsed console transport parsing duplication.
+- PR #221 collapsed console result-view validation while preserving parser,
+  loader, stylesheet, and dashboard contract coverage.
 
 The source graph and inventory are ratchets and traceability surfaces, not
 design authority. The next sprint work should stop treating them as the center

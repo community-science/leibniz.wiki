@@ -22,6 +22,8 @@ Use sprints to keep work small enough to review:
 - Every implementation PR should establish or tighten a specific contract.
 - Every non-documentation PR should add or update tests for the contract it changes.
 - Public PR bodies should explain purpose, boundary, public surface, dependencies, tests, rationale, and design review.
+- PR body contribution terms must preserve the template text, but line wrapping
+  alone must not affect validation.
 - Before adding public surface, ask whether it can be private, generalized, deferred, or deleted.
 - Until a first stable release exists, do not add compatibility layers for removed or redesigned interfaces.
 - Do not create placeholder public artifacts merely to exercise layout or make tests concrete.
@@ -97,8 +99,8 @@ Domain modules keep meaningful names and own semantics:
 
 - `artifacts.py`, `benchmarks.py`, `architectures.py`,
   `model_inspection.py`, `observations.py`, `measurements.py`,
-  `publications.py`, `work_queues.py`, and similar domain files contain
-  contract-bearing classes plus domain algorithms.
+  `publications.py`, and similar domain files contain contract-bearing classes
+  plus domain algorithms.
 - Exported durable record classes own their fields, invariants, validation,
   serialization, runtime projections, conformance cases, and source-graph facts.
 - Module-level `RecordSpec` islands should disappear when a real domain class
@@ -132,7 +134,8 @@ Files that should shrink hard or disappear:
   code should discover contract objects and materialize requested projections.
 - Handwritten TypeScript parser modules such as artifact-detail,
   model-inspection, operator-vocabulary, benchmark-task, result-view, and
-  work-queue parsers should be generated projections or thin imports.
+  other durable transport parsers should be generated projections or thin
+  imports.
 - Domain-specific React renderers such as benchmark dashboards and typed detail
   panels should give way to generic presentation rendering.
 - `local_results.py` should stop owning both publication IO and console/result
@@ -183,6 +186,11 @@ it, and let obsolete parallel systems collapse.
   standalone console Artifacts page while preserving functional console
   navigation, benchmark/model artifact references, and browser contract
   coverage.
+- PR #223 removed work queue planning, simplified the benchmark runner to one
+  training session at a time, collapsed the Samples console view to one
+  deterministically mixed balanced grid, retired work-queue protocol/codegen
+  surfaces, and made PR contribution-term validation insensitive to line
+  wrapping.
 
 The source graph and inventory are ratchets and traceability surfaces, not
 design authority. The next sprint work should stop treating them as the center
@@ -201,9 +209,9 @@ Current measured baseline:
 - Required net reduction: at least 6,910 nonblank lines.
 - Planning target: at most 24,500 nonblank lines, giving room for new generic
   machinery while still deleting obsolete systems.
-- Current source nonblank lines after PR #222: 31,583.
-- Current net reduction from baseline: 2,966 lines.
-- Remaining reduction to the hard close target: 3,944 lines.
+- Current source nonblank lines after PR #223: 30,688.
+- Current net reduction from baseline: 3,861 lines.
+- Remaining reduction to the hard close target: 3,049 lines.
 
 Each implementation PR in this sprint must report its measured source-line
 delta and reduce committed `src/` lines by at least 1,000 net lines. A proposed

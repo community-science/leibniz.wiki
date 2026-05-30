@@ -62,6 +62,7 @@ contract/runtime machinery.
 - PR #208 added a structural contract-runtime boundary for record extraction.
 - PR #209 added a deterministic source-graph projection from the inventory.
 - PR #210 added AST-derived record-spec coverage facts in that source graph.
+- PR #211 proposes the first authored record-contract pilot for submission registries.
 
 The inventory is a ratchet and traceability surface, not design authority. For
 each PR, inspect the current source before deciding which code should move
@@ -85,7 +86,7 @@ Exit criteria:
 
 #### 2. Contract-Authored Schema Pilot
 
-Status: next.
+Status: in review as PR #211.
 
 Choose one small record family after inspecting the current source, move its
 schema declaration to a handwritten contract artifact, and generate the Python

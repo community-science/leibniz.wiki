@@ -64,6 +64,7 @@ contract/runtime machinery.
 - PR #210 added AST-derived record-spec coverage facts in that source graph.
 - PR #211 added the first authored record-contract pilot for submission registries.
 - PR #212 added generated TypeScript parsing for work-queue items from an authored contract.
+- PR #213 is tightening the line-budget ratchet and excluded-category evidence.
 
 The inventory is a ratchet and traceability surface, not design authority. For
 each PR, inspect the current source before deciding which code should move
@@ -115,7 +116,7 @@ Exit criteria:
 
 #### 4. Ratchet Tightening
 
-Status: next.
+Status: in review as PR #213.
 
 Lower the handwritten domain-implementation budget after each successful
 extraction. Add positive tests for excluded categories so new carve-outs require

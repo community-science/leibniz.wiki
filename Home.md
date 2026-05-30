@@ -64,7 +64,8 @@ contract/runtime machinery.
 - PR #210 added AST-derived record-spec coverage facts in that source graph.
 - PR #211 added the first authored record-contract pilot for submission registries.
 - PR #212 added generated TypeScript parsing for work-queue items from an authored contract.
-- PR #213 is tightening the line-budget ratchet and excluded-category evidence.
+- PR #213 tightened the implementation-line ratchet and excluded-category evidence.
+- PR #214 is refactoring the TypeScript parser generator into a reusable record-contract path.
 
 The inventory is a ratchet and traceability surface, not design authority. For
 each PR, inspect the current source before deciding which code should move
@@ -116,7 +117,7 @@ Exit criteria:
 
 #### 4. Ratchet Tightening
 
-Status: in review as PR #213.
+Status: merged as PR #213.
 
 Lower the handwritten domain-implementation budget after each successful
 extraction. Add positive tests for excluded categories so new carve-outs require
@@ -129,12 +130,26 @@ Exit criteria:
 - Excluded source categories have structural or generated evidence.
 - New source cannot escape the ratchet through arbitrary category creation.
 
-#### 5. Pivot Audit
+#### 5. Generic Record-Contract TypeScript Generation
 
-After two generated-contract pilots, review whether the source graph and codegen
-boundaries would allow a major contract-representation change with localized
-edits. Any broad mechanical edits exposed by that audit become the next ratchet
-target.
+Status: in review as PR #214.
+
+Replace one-off generated TypeScript parser templates with a shared path that
+derives parser/type code from authored record contracts.
+
+Exit criteria:
+
+- Generated TypeScript record types reflect contract fields, optional fields, literals, sequences, and allowed values.
+- Generated parsers reject unknown fields when the authored contract is closed.
+- Parser helpers are emitted only when the contract needs them.
+- Protocol-owned literals remain injected through protocol vocabulary constants rather than hardcoded in generated parser output.
+
+#### 6. Pivot Audit
+
+After the generated-contract machinery has both Python and TypeScript consumers,
+review whether the source graph and codegen boundaries would allow a major
+contract-representation change with localized edits. Any broad mechanical edits
+exposed by that audit become the next ratchet target.
 
 Exit criteria:
 

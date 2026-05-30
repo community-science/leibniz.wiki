@@ -1,1 +1,105 @@
-Welcome to the leibniz wiki!
+# Leibniz Planning Wiki
+
+This wiki is informal development planning for an unstable research codebase.
+Items may be revised, reordered, split, or dropped as contracts become clearer.
+Authoritative behavior lives in the repository, tests, and accepted PRs.
+
+## Planning Conventions
+
+- Keep planning provisional and scoped to design direction.
+- Prefer PR-linked status over issue-style commitments while contracts are still moving.
+- Treat checked-in code, tests, and accepted pull requests as authoritative.
+- Use this page to preserve sprint intent that should not live in the main repository history.
+
+## Active Sprint: Contract Ratchet
+
+This sprint tightens the relationship between handwritten contracts, generated
+runtime surfaces, and source inventory. The goal is to make conceptual pivots
+mechanically cheap: contract intent should be maintained by hand, while repeated
+Python and TypeScript glue should increasingly be derived or bounded by explicit
+contract/runtime machinery.
+
+### Current Status
+
+- PR #206 introduced the retrospective code and contract-generation inventory.
+- PR #207 refined the source implementation line budget and excluded package/build metadata.
+- PR #208 added a structural contract-runtime boundary for record extraction.
+- PR #209 added a deterministic source-graph projection from the inventory.
+
+The inventory is a ratchet and traceability surface, not design authority. For
+each PR, inspect the current source before deciding which code should move
+behind a contract/runtime boundary.
+
+### Remaining PR Sequence
+
+#### 1. Contract-Surface Coverage Graph
+
+Replace ad hoc `RecordSpec` text scanning with AST-derived source facts that
+map record declarations to modules and surfaces. Publish a generated source-map
+artifact for tests rather than hand-maintaining every edge.
+
+Exit criteria:
+
+- Record declarations are discovered from source structure.
+- Contract surfaces can be checked against generated source facts.
+- Tests fail when declared surfaces drift from actual record declarations.
+
+#### 2. Contract-Authored Schema Pilot
+
+Choose one small record family after inspecting the current source, move its
+schema declaration to a handwritten contract artifact, and generate the Python
+`RecordSpec` plus conformance fixtures from that contract.
+
+Exit criteria:
+
+- The contract artifact is the maintained schema.
+- Python validation machinery is generated from that artifact.
+- Existing behavior is covered by positive contract tests, not retired-behavior tests.
+
+#### 3. TypeScript Generation Pilot
+
+Extend the same authored contract to generate the corresponding TypeScript
+parser or type surface where a real web consumer exists. Keep React rendering,
+layout, and interaction code handwritten.
+
+Exit criteria:
+
+- A Python-owned contract produces both Python and TypeScript validation surfaces.
+- The generated web file is deterministic, isolated, ignored by Git if materialized, and checked by tests.
+- Handwritten TypeScript no longer duplicates schema details for that surface.
+
+#### 4. Ratchet Tightening
+
+Lower the handwritten domain-implementation budget after each successful
+extraction. Add positive tests for excluded categories so new carve-outs require
+a structural marker, generated-output status, authored-data status, or another
+principled basis.
+
+Exit criteria:
+
+- The budget reflects the new source state.
+- Excluded source categories have structural or generated evidence.
+- New source cannot escape the ratchet through arbitrary category creation.
+
+#### 5. Pivot Audit
+
+After two generated-contract pilots, review whether the source graph and codegen
+boundaries would allow a major contract-representation change with localized
+edits. Any broad mechanical edits exposed by that audit become the next ratchet
+target.
+
+Exit criteria:
+
+- The audit identifies remaining mechanical coupling points.
+- The next sprint target is selected from concrete coupling evidence.
+- The source graph can explain the affected modules, generated outputs, tests,
+  and contract surfaces.
+
+### Design Principles
+
+- Maintain intellectual contract decisions by hand.
+- Generate repeated validation, parser, fixture, and transport glue when the contract is clear.
+- Do not preserve compatibility for retired behavior before the first stable release.
+- Prefer positive contract tests over tests that memorialize old behavior.
+- Avoid arbitrary inventory categories; every carve-out needs a principled basis.
+- Keep the public source traceable as a graph of contracts, runtime support, generated outputs, tests, and implementation paths.

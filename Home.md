@@ -61,7 +61,7 @@ contract/runtime machinery.
 - PR #207 refined the source implementation line budget and excluded package/build metadata.
 - PR #208 added a structural contract-runtime boundary for record extraction.
 - PR #209 added a deterministic source-graph projection from the inventory.
-- PR #210 proposes AST-derived record-spec coverage facts in that source graph.
+- PR #210 added AST-derived record-spec coverage facts in that source graph.
 
 The inventory is a ratchet and traceability surface, not design authority. For
 each PR, inspect the current source before deciding which code should move
@@ -71,7 +71,7 @@ behind a contract/runtime boundary.
 
 #### 1. Contract-Surface Coverage Graph
 
-Status: in review as PR #210.
+Status: merged as PR #210.
 
 Replace ad hoc `RecordSpec` text scanning with AST-derived source facts that
 map record declarations to modules and surfaces. Publish a generated source-map
@@ -84,6 +84,8 @@ Exit criteria:
 - Tests fail when declared surfaces drift from actual record declarations.
 
 #### 2. Contract-Authored Schema Pilot
+
+Status: next.
 
 Choose one small record family after inspecting the current source, move its
 schema declaration to a handwritten contract artifact, and generate the Python

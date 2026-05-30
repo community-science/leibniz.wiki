@@ -202,6 +202,13 @@ consumer, or rejected and retried. Generic machinery is acceptable only when it
 lands with the collapse of an obsolete path large enough to clear the same
 1,000-line net reduction bar.
 
+Line-count reduction must not weaken contracts. Future PRs in this sprint must
+identify the functionality they alter while deleting or generalizing code and
+must include test coverage that exercises that functionality at the relevant
+contract boundary. Review should reject LOC reductions that remove validation,
+normalization, parser behavior, generated-data guarantees, or UI assumptions
+without replacement tests proving the preserved behavior.
+
 ### Sprint Shape
 
 #### 1. Establish The End-State Spine

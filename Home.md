@@ -179,6 +179,10 @@ it, and let obsolete parallel systems collapse.
 - PR #220 collapsed console transport parsing duplication.
 - PR #221 collapsed console result-view validation while preserving parser,
   loader, stylesheet, and dashboard contract coverage.
+- PR #222 collapsed generated result-view parser code and removed the
+  standalone console Artifacts page while preserving functional console
+  navigation, benchmark/model artifact references, and browser contract
+  coverage.
 
 The source graph and inventory are ratchets and traceability surfaces, not
 design authority. The next sprint work should stop treating them as the center
@@ -197,6 +201,9 @@ Current measured baseline:
 - Required net reduction: at least 6,910 nonblank lines.
 - Planning target: at most 24,500 nonblank lines, giving room for new generic
   machinery while still deleting obsolete systems.
+- Current source nonblank lines after PR #222: 31,583.
+- Current net reduction from baseline: 2,966 lines.
+- Remaining reduction to the hard close target: 3,944 lines.
 
 Each implementation PR in this sprint must report its measured source-line
 delta and reduce committed `src/` lines by at least 1,000 net lines. A proposed
@@ -227,8 +234,9 @@ Exit criteria:
 - Projection discovery operates over real contract-bearing objects.
 - Source graph generation has a repository module home rather than living only
   in a script.
-- Console presentation records can express at least artifact details and
-  benchmark result summaries without domain-specific React data structures.
+- Console presentation records can express benchmark result summaries, model
+  inspection details, and artifact/reference lists without domain-specific
+  React data structures.
 - At least one existing generated/runtime path moves onto the spine so this is
   not an abstract framework PR.
 

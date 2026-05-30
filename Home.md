@@ -63,7 +63,7 @@ contract/runtime machinery.
 - PR #209 added a deterministic source-graph projection from the inventory.
 - PR #210 added AST-derived record-spec coverage facts in that source graph.
 - PR #211 added the first authored record-contract pilot for submission registries.
-- PR #212 proposes generated TypeScript parsing for work-queue items from an authored contract.
+- PR #212 added generated TypeScript parsing for work-queue items from an authored contract.
 
 The inventory is a ratchet and traceability surface, not design authority. For
 each PR, inspect the current source before deciding which code should move
@@ -101,7 +101,7 @@ Exit criteria:
 
 #### 3. TypeScript Generation Pilot
 
-Status: in review as PR #212.
+Status: merged as PR #212.
 
 Extend the same authored contract to generate the corresponding TypeScript
 parser or type surface where a real web consumer exists. Keep React rendering,
@@ -114,6 +114,8 @@ Exit criteria:
 - Handwritten TypeScript no longer duplicates schema details for that surface.
 
 #### 4. Ratchet Tightening
+
+Status: next.
 
 Lower the handwritten domain-implementation budget after each successful
 extraction. Add positive tests for excluded categories so new carve-outs require

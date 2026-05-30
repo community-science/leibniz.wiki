@@ -49,13 +49,14 @@ Keep operational state out of the source contract:
 
 ## Target Architecture: Contract-Owned Codebase
 
-The equilibrated endpoint for the current contract work is a codebase where
-hand-authored Python classes are the source of truth for protocol and domain
-contracts. JSON contracts, TypeScript parsers, schemas, fixtures, source-graph
-records, and console materializations remain useful, but they are projections
-from those classes rather than intellectual authority.
+The equilibrated endpoint for the current contract work is not an incrementally
+tidier version of the current file tree. It is a codebase with one durable
+source of protocol truth and a small number of projection engines around it.
+Hand-authored Python contract-bearing classes are the source of truth. JSON
+contracts, TypeScript parsers, schemas, fixtures, source-graph records, console
+transport records, and dashboard materializations are projections.
 
-In this target architecture, a contract-bearing class is simultaneously:
+A contract-bearing class is simultaneously:
 
 - a semantic contract declaration,
 - an instance validator and normalizer,
@@ -63,50 +64,98 @@ In this target architecture, a contract-bearing class is simultaneously:
 - a source for Python validation runtime,
 - a source for TypeScript parser and type surfaces,
 - a source for conformance cases,
+- a source for console presentation facts when the record has a console role,
 - and a source-graph fact emitter.
 
-Generic factory algorithms should live in shared base classes. Domain classes
-should supply domain semantics: names, fields, invariants, allowed values,
-composition rules, and durable identifiers. Generated files are disposable
+Generic algorithms live in generic modules. Domain modules supply domain
+semantics: names, fields, invariants, allowed values, composition rules,
+mathematical behavior, and durable identifiers. Generated files are disposable
 projections. Before the first stable release, compatibility layers for retired
 temporary representations should not be preserved when a cleaner contract
 boundary is available.
 
-### Equilibrium Module Layout
+### Equilibrium File Set
 
-Core contract machinery should converge around explicit modules:
+The target file tree should make authority obvious. At equilibrium, files should
+mostly fall into one of three categories: semantic domain code, generic
+projection machinery, or thin command/UI shells.
+
+Core contract and projection machinery:
 
 - `contracts.py` owns generic protocols and base objects such as
-  `ContractObject`, `ContractSurface`, `RuntimeProjection`, and
-  `ConformanceCase`.
-- `record_contracts.py` owns record-shaped contract objects such as
-  `RecordContract` and `FieldContract`, including Python, TypeScript, runtime,
-  fixture, and source-graph projection methods.
+  `ContractObject`, `ContractSurface`, `RuntimeProjection`, `ConformanceCase`,
+  and projection/source-graph interfaces.
+- `record_contracts.py` owns record-shaped contracts such as `RecordContract`
+  and `FieldContract`, including validation, normalization, Python runtime,
+  TypeScript runtime, fixture, and source-graph projection methods.
+- `projections.py` owns generic projection discovery, selection,
+  materialization, drift checks, and projection manifests.
 - `source_graph.py` owns generated graph projection from contract-bearing
-  classes, replacing hand-maintained inventory edges over time.
+  classes and projection manifests.
 
-Domain modules should keep meaningful names such as `architectures.py`,
-`prediction_spaces.py`, `benchmarks.py`, and `work_queues.py`. Each exported
-domain class should become a contract-bearing class instead of a dataclass with
-nearby module-level `RecordSpec` declarations. A domain class should declare
-fields and invariants, validate and normalize instances, serialize and
-deserialize durable records, emit runtime surfaces, emit conformance cases, and
-emit source-graph facts.
+Domain modules keep meaningful names and own semantics:
 
-Generation commands should become thin materializers: discover contract-bearing
-objects and write the requested projections. `console/codegen.py` should not
-remain a broad conceptual namespace for contract design. Any remaining CLI
-generation path should be command-only plumbing around contract objects.
-`CONTRACT_GENERATION_STATUS.json` should eventually be generated from contract
-and source-graph facts rather than maintained as separate authority.
+- `artifacts.py`, `benchmarks.py`, `architectures.py`,
+  `model_inspection.py`, `observations.py`, `measurements.py`,
+  `publications.py`, `work_queues.py`, and similar domain files contain
+  contract-bearing classes plus domain algorithms.
+- Exported durable record classes own their fields, invariants, validation,
+  serialization, runtime projections, conformance cases, and source-graph facts.
+- Module-level `RecordSpec` islands should disappear when a real domain class
+  exists to own the record.
 
-## Active Sprint: Contract Ratchet
+Projection and materialization modules are generic or narrowly named:
 
-This sprint tightens the relationship between handwritten contracts, generated
-runtime surfaces, and source inventory. The goal is to make conceptual pivots
-mechanically cheap: contract intent should be maintained by hand, while repeated
-Python and TypeScript glue should increasingly be derived or bounded by explicit
-contract/runtime machinery.
+- `result_projections.py` converts benchmark runs, imported publications,
+  progress records, and measurement datasets into stable result projections.
+- `console/projections.py` defines generic console presentation records such as
+  summaries, detail sections, metric tables, reference lists, graph views,
+  plots, leaderboards, and timelines.
+- `console/data.py` becomes a thin assembler that discovers projection sources,
+  invokes projections, and writes canonical console data.
+- Existing CLI entrypoints remain command wrappers around projection discovery
+  and materialization.
+
+The console frontend should render projections rather than reinterpret protocol
+records:
+
+- `consoleData.ts` imports generated transport parsers and types.
+- `presentation.ts` contains generic presentation record types, preferably
+  generated or mostly generated.
+- `ConsoleShell.tsx`, `ArtifactBrowser.tsx`, and `PresentationRenderer.tsx`
+  provide application shell, navigation, and generic rendering.
+- `styles.css` styles the generic presentation vocabulary.
+
+Files that should shrink hard or disappear:
+
+- `console/codegen.py` should not remain a broad design center. Any remaining
+  code should discover contract objects and materialize requested projections.
+- Handwritten TypeScript parser modules such as artifact-detail,
+  model-inspection, operator-vocabulary, benchmark-task, result-view, and
+  work-queue parsers should be generated projections or thin imports.
+- Domain-specific React renderers such as benchmark dashboards and typed detail
+  panels should give way to generic presentation rendering.
+- `local_results.py` should stop owning both publication IO and console/result
+  projection logic; publication IO and result projection should separate.
+- `CONTRACT_GENERATION_STATUS.json` should reduce to thresholds, exceptions,
+  and ratchet policy. It should not duplicate source graph authority.
+- `scripts/contract_source_graph.py` should disappear or become a thin wrapper
+  over `leibniz.source_graph`.
+
+### Architectural Rule
+
+At equilibrium, adding a durable record should mean adding or editing a
+contract-bearing Python class. Exposing that record to Python validation,
+TypeScript runtime parsing, conformance fixtures, schemas, source graph facts,
+console data, or result views should mean selecting projections from that class,
+not creating parallel hand-maintained structures.
+
+## Active Sprint: Target-First Contract Collapse
+
+This sprint should now be planned from the target file set backward. The
+objective is not to add contract plumbing PR by PR and hope the line count
+improves. The objective is to build the end-state spine, migrate behavior onto
+it, and let obsolete parallel systems collapse.
 
 ### Current Status
 
@@ -119,190 +168,143 @@ contract/runtime machinery.
 - PR #212 added generated TypeScript parsing for work-queue items from an authored contract.
 - PR #213 tightened the implementation-line ratchet and excluded-category evidence.
 - PR #214 refactored the TypeScript parser generator into a reusable record-contract path.
-- PR #215 is making typed record contracts own their Python and TypeScript runtime factories.
+- PR #215 made typed record contracts own their Python and TypeScript runtime factories.
+- PR #216 introduced generic contract-object abstractions and moved contract
+  artifacts out of the `contracts` package namespace.
+- PR #217 converted `work_queues.py` so `WorkQueueItem` owns its record contract
+  and runtime projections directly.
+- PR #218 converted architecture records toward class-owned contracts and added
+  hierarchy/source-graph facts.
+- PR #219 added source-graph discovery for class-owned contract objects.
 
-The inventory is a ratchet and traceability surface, not design authority. For
-each PR, inspect the current source before deciding which code should move
-behind a contract/runtime boundary.
+The source graph and inventory are ratchets and traceability surfaces, not
+design authority. The next sprint work should stop treating them as the center
+of the design. They should become projections from contract objects and
+projection manifests.
 
-### Remaining PR Sequence
+### Reduction Gate
 
-#### 1. Contract-Surface Coverage Graph
+The sprint should close only when committed `src/leibniz` source lines have
+dropped by at least 20% without losing behavior.
 
-Status: merged as PR #210.
+Current measured baseline:
 
-Replace ad hoc `RecordSpec` text scanning with AST-derived source facts that
-map record declarations to modules and surfaces. Publish a generated source-map
-artifact for tests rather than hand-maintaining every edge.
+- `src/leibniz` source nonblank lines: 34,549.
+- Hard 20% close target: at most 27,639 nonblank lines.
+- Required net reduction: at least 6,910 nonblank lines.
+- Planning target: at most 24,500 nonblank lines, giving room for new generic
+  machinery while still deleting obsolete systems.
 
-Exit criteria:
+Each implementation PR in this sprint should report its measured source-line
+delta. A PR that adds generic machinery should also retire at least one
+obsolete path in the same PR, unless it is the explicit reduction-gate PR.
 
-- Record declarations are discovered from source structure.
-- Contract surfaces can be checked against generated source facts.
-- Tests fail when declared surfaces drift from actual record declarations.
+### Sprint Shape
 
-#### 2. Contract-Authored Schema Pilot
+#### 1. Establish The End-State Spine
 
-Status: merged as PR #211.
-
-Choose one small record family after inspecting the current source, move its
-schema declaration to a handwritten contract artifact, and generate the Python
-`RecordSpec` plus conformance fixtures from that contract.
-
-Exit criteria:
-
-- The contract artifact is the maintained schema.
-- Python validation machinery is generated from that artifact.
-- Existing behavior is covered by positive contract tests, not retired-behavior tests.
-
-#### 3. TypeScript Generation Pilot
-
-Status: merged as PR #212.
-
-Extend the same authored contract to generate the corresponding TypeScript
-parser or type surface where a real web consumer exists. Keep React rendering,
-layout, and interaction code handwritten.
+Create or settle the target modules before further local optimizations:
+`projections.py`, `source_graph.py`, `result_projections.py`, and
+`console/projections.py`. This work should define the final vocabulary for
+projection discovery, projection manifests, materialization targets, source
+graph facts, and console presentation records.
 
 Exit criteria:
 
-- A Python-owned contract produces both Python and TypeScript validation surfaces.
-- The generated web file is deterministic, isolated, ignored by Git if materialized, and checked by tests.
-- Handwritten TypeScript no longer duplicates schema details for that surface.
+- Projection discovery operates over real contract-bearing objects.
+- Source graph generation has a repository module home rather than living only
+  in a script.
+- Console presentation records can express at least artifact details and
+  benchmark result summaries without domain-specific React data structures.
+- At least one existing generated/runtime path moves onto the spine so this is
+  not an abstract framework PR.
 
-#### 4. Ratchet Tightening
+#### 2. Move Console Transport To Contract Projections
 
-Status: merged as PR #213.
-
-Lower the handwritten domain-implementation budget after each successful
-extraction. Add positive tests for excluded categories so new carve-outs require
-a structural marker, generated-output status, authored-data status, or another
-principled basis.
-
-Exit criteria:
-
-- The budget reflects the new source state.
-- Excluded source categories have structural or generated evidence.
-- New source cannot escape the ratchet through arbitrary category creation.
-
-#### 5. Generic Record-Contract TypeScript Generation
-
-Status: merged as PR #214.
-
-Replace one-off generated TypeScript parser templates with a shared path that
-derives parser/type code from authored record contracts.
+Make TypeScript transport parsers and types projections from Python contracts.
+The target is not one more generated file; the target is that handwritten
+console parser modules stop declaring protocol schema.
 
 Exit criteria:
 
-- Generated TypeScript record types reflect contract fields, optional fields, literals, sequences, and allowed values.
-- Generated parsers reject unknown fields when the authored contract is closed.
-- Parser helpers are emitted only when the contract needs them.
-- Protocol-owned literals remain injected through protocol vocabulary constants rather than hardcoded in generated parser output.
+- `RecordContract` or a generic projection object emits the TypeScript runtime
+  needed by console transport.
+- Existing console data validation remains runtime-enforced.
+- Handwritten parser modules for work queues, result views, artifact details,
+  model inspections, operator vocabulary, or benchmark tasks are deleted or
+  reduced to generated imports.
+- Browser and TypeScript contract tests still prove malformed transport data is
+  rejected.
 
-#### 6. Contract-Owned Runtime Factories
+#### 3. Move Console Presentation To Generic Records
 
-Status: in review as PR #215.
-
-Move generated runtime behavior onto the typed record-contract classes so
-callers ask contract objects to produce Python or TypeScript runtime surfaces,
-rather than sending raw contract JSON through a separate codegen module.
-
-Exit criteria:
-
-- Authored record contracts parse into explicit typed contract objects.
-- Python `RecordSpec` generation consumes typed contract objects.
-- TypeScript parser/type generation is a method on `RecordContract`.
-- Console generation passes only console-specific names, imports, and protocol constants.
-
-### Active Sprint Extension
-
-After PR #215, the next sequence should move from the current `RecordContract`
-pilot toward contract-bearing domain classes. Prefer converting concrete domain
-classes with real consumers over adding abstract machinery without a user.
-
-#### PR A. Generic Contract Objects And Projections
-
-Introduce the generic `ContractObject` and projection abstractions needed by
-record-shaped contracts and future non-record contracts.
+Make Python materialization emit generic presentation records and make the
+frontend render those records. React should own interaction, navigation, and
+layout; it should not own protocol interpretation for every domain record.
 
 Exit criteria:
 
-- Generic contract-bearing objects expose validation, serialization, runtime,
-  conformance, and source-graph projection boundaries.
-- `RecordContract` can use the generic projection machinery without losing its
-  current Python and TypeScript runtime behavior.
-- Tests prove the boundary with at least one real record contract, not only a
-  synthetic base-class fixture.
+- `console/projections.py` can emit detail sections, summary fields, reference
+  lists, tables, graph views, plots, leaderboards, and timelines.
+- `PresentationRenderer.tsx` renders the generic presentation vocabulary.
+- Domain-specific dashboard/detail components shrink or disappear.
+- Console smoke and browser contract tests cover the preserved views.
 
-#### PR B. Work Queue Domain Conversion
+#### 4. Separate Publication IO From Result Projection
 
-Convert one complete, compact domain module, likely `work_queues.py`, so
-`WorkQueueItem` owns its record contract and runtime projections directly.
-
-Exit criteria:
-
-- The domain class is the hand-authored source for its fields, invariants,
-  validation, serialization, and runtime projections.
-- Existing work-queue generated surfaces still materialize deterministically.
-- Module-level contract declarations that duplicate the class are removed.
-
-#### PR C. Graph-Heavy Domain Conversion
-
-Convert one graph-heavy domain module, likely `architectures.py`, to test
-hierarchical contract ownership and source-graph behavior.
+Refactor local result handling around explicit projection sources and targets.
+Publication checkout operations, import/export IO, benchmark progress loading,
+and console result projection should not be one large mixed module.
 
 Exit criteria:
 
-- Nested or related architecture contract classes emit coherent source-graph
-  facts.
-- Runtime and serialization projections still round-trip representative
-  architecture records.
-- Tests cover the hierarchy rather than only a flat record case.
+- `result_projections.py` owns benchmark/result/publication view projection.
+- Publication IO code is narrow and does not hand-build console view models.
+- Repeated document load, validation, digest, canonical write, and summary
+  helpers are centralized.
+- Existing publish, import, materialize, and console result tests still pass.
 
-#### PR D. Generated Source Graph And Inventory
+#### 5. Bulk Convert One High-Duplication Domain Cluster
 
-Generate source graph and inventory facts from contract-bearing classes instead
-of maintaining broad hand-authored edges.
-
-Exit criteria:
-
-- Contract-bearing classes emit enough facts to explain generated outputs,
-  tests, runtime support, and domain surfaces.
-- Inventory status derives from source graph facts where possible.
-- Drift tests fail when a domain contract, generated output, or source graph
-  fact falls out of sync.
-
-#### PR E. Command-Only Materialization
-
-Retire or shrink `console/codegen.py` into command-only materialization around
-contract object discovery and requested projections.
+Convert a cluster selected for cross-system duplication, not convenience. Good
+candidates are architecture/model inspection/resources, or
+observation/materialization/inspection. The cluster should touch Python records,
+console transport, source graph facts, and presentation records so old parallel
+surfaces can be deleted.
 
 Exit criteria:
 
-- Contract design behavior lives on contract objects or generic projection
-  classes, not in console code generation plumbing.
-- CLI generation commands pass only output choices, names, imports, and
-  materialization options.
-- Remaining generated files are reproducible disposable projections.
+- Durable record classes in the cluster own contracts and projections.
+- Module-level `RecordSpec` declarations that duplicate classes are removed.
+- Generated TypeScript, source graph, conformance, and console presentation
+  surfaces come from the contract-bearing classes.
+- The PR deletes more old code than it adds.
 
-#### Later Pivot Audit
+#### 6. Retire Design-Center Codegen And Hand Inventory
 
-After the generated-contract machinery has both Python and TypeScript consumers,
-review whether the source graph and codegen boundaries would allow a major
-contract-representation change with localized edits. Any broad mechanical edits
-exposed by that audit become the next ratchet target.
+After transport, presentation, result projection, and one domain cluster are on
+the new spine, delete the obsolete adapters.
 
 Exit criteria:
 
-- The audit identifies remaining mechanical coupling points.
-- The next sprint target is selected from concrete coupling evidence.
-- The source graph can explain the affected modules, generated outputs, tests,
-  and contract surfaces.
+- `console/codegen.py` is gone or reduced to command-only materialization.
+- `scripts/contract_source_graph.py` delegates to `leibniz.source_graph` or is
+  removed.
+- `CONTRACT_GENERATION_STATUS.json` contains policy thresholds and explicit
+  exceptions, not hand-authored facts that contracts can emit.
+- The measured line count is at or below the hard 20% reduction target.
 
 ### Design Principles
 
-- Maintain intellectual contract decisions by hand.
-- Generate repeated validation, parser, fixture, and transport glue when the contract is clear.
-- Do not preserve compatibility for retired behavior before the first stable release.
+- Start from the target file set, not from the easiest current deletion.
+- Maintain intellectual contract decisions by hand in contract-bearing Python
+  classes.
+- Generate repeated validation, parser, fixture, source graph, console
+  transport, and presentation glue when the contract is clear.
+- Do not preserve compatibility for retired behavior before the first stable
+  release.
 - Prefer positive contract tests over tests that memorialize old behavior.
-- Avoid arbitrary inventory categories; every carve-out needs a principled basis.
-- Keep the public source traceable as a graph of contracts, runtime support, generated outputs, tests, and implementation paths.
+- Avoid arbitrary inventory categories; every carve-out needs a principled
+  basis.
+- Keep public source traceable as a graph of contracts, runtime support,
+  generated outputs, tests, projection manifests, and implementation paths.

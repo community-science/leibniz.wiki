@@ -11,6 +11,42 @@ Authoritative behavior lives in the repository, tests, and accepted PRs.
 - Treat checked-in code, tests, and accepted pull requests as authoritative.
 - Use this page to preserve sprint intent that should not live in the main repository history.
 
+## Sprint Management Strategy
+
+Sprint plans should describe direction, sequencing, and exit criteria. They are
+not protocol authority. If a plan disagrees with the repository, the source,
+tests, accepted pull requests, and reviewed contracts win.
+
+Use sprints to keep work small enough to review:
+
+- Every implementation PR should establish or tighten a specific contract.
+- Every non-documentation PR should add or update tests for the contract it changes.
+- Public PR bodies should explain purpose, boundary, public surface, dependencies, tests, rationale, and design review.
+- Before adding public surface, ask whether it can be private, generalized, deferred, or deleted.
+- Until a first stable release exists, do not add compatibility layers for removed or redesigned interfaces.
+- Do not create placeholder public artifacts merely to exercise layout or make tests concrete.
+
+Keep sprint state current but compact:
+
+- When sequencing or policy changes, update this page before continuing.
+- When a sprint closes, remove detailed sprint logs, old gap analyses, and closed-sprint plans.
+- Preserve current state, active or proposed next work, durable decisions, and short PR-linked history.
+- Retire details that are now captured better by code, tests, or merged PR discussion.
+
+Keep protocol design separate from implementation convenience:
+
+- Prefer typed, versioned, composable protocol records with explicit inputs, outputs, invariants, and composition behavior.
+- Leibniz is a protocol, not a platform; reference implementations demonstrate compliance but do not define the protocol by themselves.
+- Raw evidence should remain separate from derived interpretation. Leaderboards, frontiers, rankings, and dashboards are derived views.
+- Core protocol layers should be field-agnostic. Benchmark-specific concepts belong in benchmark-owned declarations or implementation.
+- Generated artifact formats should pass through explicit format funnels rather than ad hoc string handling.
+
+Keep operational state out of the source contract:
+
+- Local runs, checkpoints, generated working state, queues, caches, and local registries should remain ignored local output.
+- Public documentation should explain durable protocol or workflow facts, not every operational detail.
+- Planning should avoid hardcoding contributor-specific names, private coordination details, or temporary local paths.
+
 ## Active Sprint: Contract Ratchet
 
 This sprint tightens the relationship between handwritten contracts, generated

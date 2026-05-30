@@ -65,7 +65,8 @@ contract/runtime machinery.
 - PR #211 added the first authored record-contract pilot for submission registries.
 - PR #212 added generated TypeScript parsing for work-queue items from an authored contract.
 - PR #213 tightened the implementation-line ratchet and excluded-category evidence.
-- PR #214 is refactoring the TypeScript parser generator into a reusable record-contract path.
+- PR #214 refactored the TypeScript parser generator into a reusable record-contract path.
+- PR #215 is making typed record contracts own their Python and TypeScript runtime factories.
 
 The inventory is a ratchet and traceability surface, not design authority. For
 each PR, inspect the current source before deciding which code should move
@@ -132,7 +133,7 @@ Exit criteria:
 
 #### 5. Generic Record-Contract TypeScript Generation
 
-Status: in review as PR #214.
+Status: merged as PR #214.
 
 Replace one-off generated TypeScript parser templates with a shared path that
 derives parser/type code from authored record contracts.
@@ -144,7 +145,22 @@ Exit criteria:
 - Parser helpers are emitted only when the contract needs them.
 - Protocol-owned literals remain injected through protocol vocabulary constants rather than hardcoded in generated parser output.
 
-#### 6. Pivot Audit
+#### 6. Contract-Owned Runtime Factories
+
+Status: in review as PR #215.
+
+Move generated runtime behavior onto the typed record-contract classes so
+callers ask contract objects to produce Python or TypeScript runtime surfaces,
+rather than sending raw contract JSON through a separate codegen module.
+
+Exit criteria:
+
+- Authored record contracts parse into explicit typed contract objects.
+- Python `RecordSpec` generation consumes typed contract objects.
+- TypeScript parser/type generation is a method on `RecordContract`.
+- Console generation passes only console-specific names, imports, and protocol constants.
+
+#### 7. Pivot Audit
 
 After the generated-contract machinery has both Python and TypeScript consumers,
 review whether the source graph and codegen boundaries would allow a major

@@ -195,9 +195,12 @@ Current measured baseline:
 - Planning target: at most 24,500 nonblank lines, giving room for new generic
   machinery while still deleting obsolete systems.
 
-Each implementation PR in this sprint should report its measured source-line
-delta. A PR that adds generic machinery should also retire at least one
-obsolete path in the same PR, unless it is the explicit reduction-gate PR.
+Each implementation PR in this sprint must report its measured source-line
+delta and reduce committed `src/` lines by at least 1,000 net lines. A proposed
+PR that cannot meet that bar should be redesigned, combined with its deletion
+consumer, or rejected and retried. Generic machinery is acceptable only when it
+lands with the collapse of an obsolete path large enough to clear the same
+1,000-line net reduction bar.
 
 ### Sprint Shape
 

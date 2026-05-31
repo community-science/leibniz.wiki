@@ -57,8 +57,16 @@ target-first contract-collapse sprint and source-line ratchet experiment ended.
 Do not use line-count targets, hand-authored inventories, or generated
 traceability reports as review gates.
 
-Current benchmark follow-up: revisit digits renderer quality and variation
-bounds under the sampled rectangular canvas contract introduced by PR #226.
-Add explicit tests proving samples remain discriminatable across representative
-sequence lengths, canvas shapes, and transform extremes, without reintroducing
-fixed element extent or fixed-shape architecture compatibility.
+PR #228 added generic live resolution discriminability analysis to observation
+formation. The digits benchmark now declares a manifest-owned scalar
+`resolution_analysis.discriminability_margin`, removes its fixed per-element
+canvas extent from materialization, and derives the sampled-canvas floor from
+component separation under transform-boundary cases. Keep this behavior
+benchmark-manifest driven and field-agnostic; do not add digits-specific source
+logic or fixed-shape architecture compatibility.
+
+Current benchmark follow-up: expand the same live-analysis direction to more
+aggressive augmentations. Future work should decide how sampled transform
+coordinates are accepted, rejected, or resampled when they would collapse
+component discriminability, while preserving training/evaluation speed and
+without turning the check into an offline certificate.

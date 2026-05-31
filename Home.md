@@ -197,16 +197,28 @@ it, and let obsolete parallel systems collapse.
   `results/`, added the HF API/Git publication remote boundary, removed
   `.leibniz` and `.runs` compatibility, and renamed storage-facing symbols and
   CLI options to result terminology.
+- PR #226, outside the LOC-reduction sprint, decoupled the digits canvas from
+  square/fixed-shape assumptions: digits now use independent `W` and `H`
+  resolution axes, sampled rectangular canvases, sequence-layout terminology,
+  pixel-space stroke rasterization, balanced console sample generation,
+  per-sample console materialization batches, and UI-only square preview crop
+  metadata while preserving raw full-field sample images. The runner now rejects
+  fixed-shape-only architectures for sampled digits runs, and the README
+  explicitly tells users to use variable-spatial-shape architectures such as
+  adaptive-pooling designs before fixed readout.
 
-New benchmark-design direction: do not let the rendered field size be a proxy
-for sequence complexity. The information-density weighting already uses outcome
-space growth rather than canvas pixel count, but the digits observation
-environment still couples `C`/sequence length to resolution. The next benchmark
-PR should preserve `C` as the content-complexity coordinate while decoupling
-canvas size from `C`: choose the digit sequence as the core object, sample a
-valid canvas size independently within protocol bounds, render the sequence
-into that canvas, and make tests prove that score weighting remains
-content-based while sample shapes no longer identify complexity.
+Benchmark-design decision now captured by PR #226: the rendered field size must
+not be a proxy for sequence complexity. The information-density weighting uses
+outcome-space growth rather than canvas pixel count, and digits preserve `C` as
+the content-complexity coordinate while sampling canvas shape as a nuisance
+materialization factor.
+
+Follow-up benchmark work should add explicit renderer-quality invariants and
+review variation bounds under the new sampled rectangular geometry. Those
+checks should prove that generated samples remain discriminatable across
+representative sequence lengths, canvas shapes, and transform extremes; they
+should not reintroduce fixed element extent or fixed-shape architecture
+compatibility.
 
 The source graph and inventory are ratchets and traceability surfaces, not
 design authority. The next sprint work should stop treating them as the center

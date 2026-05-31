@@ -191,6 +191,22 @@ it, and let obsolete parallel systems collapse.
   deterministically mixed balanced grid, retired work-queue protocol/codegen
   surfaces, and made PR contribution-term validation insensitive to line
   wrapping.
+- PR #224 simplified benchmark sample/detail presentation while preserving the
+  console navigation surface and persisted active benchmark/page state.
+- PR #225 replaced the hidden `.runs` local result root with ignored
+  `results/`, added the HF API/Git publication remote boundary, removed
+  `.leibniz` and `.runs` compatibility, and renamed storage-facing symbols and
+  CLI options to result terminology.
+
+New benchmark-design direction: do not let the rendered field size be a proxy
+for sequence complexity. The information-density weighting already uses outcome
+space growth rather than canvas pixel count, but the digits observation
+environment still couples `C`/sequence length to resolution. The next benchmark
+PR should preserve `C` as the content-complexity coordinate while decoupling
+canvas size from `C`: choose the digit sequence as the core object, sample a
+valid canvas size independently within protocol bounds, render the sequence
+into that canvas, and make tests prove that score weighting remains
+content-based while sample shapes no longer identify complexity.
 
 The source graph and inventory are ratchets and traceability surfaces, not
 design authority. The next sprint work should stop treating them as the center

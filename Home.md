@@ -51,10 +51,11 @@ Keep operational state out of the source contract:
 
 ## Active Work
 
-There is no active LOC-reduction or code-quality-ratchet sprint. The
-target-first contract-collapse sprint and source-line ratchet experiment ended
-after PR #226. Do not use line-count targets, hand-authored inventories, or
-generated traceability reports as review gates.
+There is no active LOC-reduction or code-quality-ratchet sprint. PR #227
+removed the code-quality ratchet artifacts from the repository after the
+target-first contract-collapse sprint and source-line ratchet experiment ended.
+Do not use line-count targets, hand-authored inventories, or generated
+traceability reports as review gates.
 
 Current benchmark follow-up: revisit digits renderer quality and variation
 bounds under the sampled rectangular canvas contract introduced by PR #226.

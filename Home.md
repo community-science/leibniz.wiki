@@ -73,9 +73,19 @@ evaluation sampling does not depend on runtime rejection. Runtime acceptance
 checks, counters, and bounded rejection-cache machinery remain generic
 instrumentation/backstops for future benchmark-owned proposal spaces.
 
-Current benchmark follow-up: use the affine and resolution-analysis contracts
-to prepare synthetic-only digits training for comparison against MNIST-style
-validation. Keep future augmentation expansion manifest-owned, field-agnostic,
-and visually inspectable; avoid digits-specific source logic, clipping-based
-proposal repair, fixed-shape architecture compatibility, and runtime rejection
-as the expected fast path.
+PR #230 separated benchmark/evaluation contracts from the transitional local
+training workflow and defined Digits as a variable-length token-sequence task.
+The benchmark contract is now exact full-sequence scoring: a model receives
+credit only for assigning probability to the complete observed digit sequence,
+with autoregressive finite-token sequence interfaces representing digit tokens
+until an end-of-sequence decision. Keep this repository focused on benchmark
+task definition, observation formation, model-interface contracts, and scoring
+evidence; richer training recipes should move to a separate repository.
+
+Current benchmark follow-up: prepare for removing the local training recipe
+from this source tree while preserving the evaluation contract and result
+materialization paths needed to score external submissions. Future training
+work should target the sequence interface rather than treating Digits as a flat
+finite classifier, should infer sequence length from the observation, and should
+continue to treat affine/resolution behavior as manifest-owned benchmark
+semantics rather than trainer-specific logic.

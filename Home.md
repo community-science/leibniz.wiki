@@ -65,8 +65,17 @@ component separation under transform-boundary cases. Keep this behavior
 benchmark-manifest driven and field-agnostic; do not add digits-specific source
 logic or fixed-shape architecture compatibility.
 
-Current benchmark follow-up: expand the same live-analysis direction to more
-aggressive augmentations. Future work should decide how sampled transform
-coordinates are accepted, rejected, or resampled when they would collapse
-component discriminability, while preserving training/evaluation speed and
-without turning the check into an offline certificate.
+PR #229 generalized spatial augmentation as homogeneous affine matrix
+coordinates. Translation, scale, shear, and coupled linear effects now share a
+single observation-formation contract; the digits benchmark declares an
+offline-conservative, upright-readable affine envelope so normal training and
+evaluation sampling does not depend on runtime rejection. Runtime acceptance
+checks, counters, and bounded rejection-cache machinery remain generic
+instrumentation/backstops for future benchmark-owned proposal spaces.
+
+Current benchmark follow-up: use the affine and resolution-analysis contracts
+to prepare synthetic-only digits training for comparison against MNIST-style
+validation. Keep future augmentation expansion manifest-owned, field-agnostic,
+and visually inspectable; avoid digits-specific source logic, clipping-based
+proposal repair, fixed-shape architecture compatibility, and runtime rejection
+as the expected fast path.

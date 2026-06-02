@@ -72,6 +72,14 @@ measurements, accepted events, probability measures, protocol metadata, model
 inspection, and sampled-competence aggregates for an external reader to
 reconstruct the score without relying on the local console.
 
+PR #233 requires benchmark-run architectures to declare a non-fixed
+variable-shape scale contract before accepting generated observations. Fixed
+`input_shape` manifests and adaptive-pooling-first architectures are no longer
+accepted by implication; the manifest must explicitly state which tensor axes
+scale and the positive integer domain they support. The existing
+`positive-variable-shape-envelope` schema literal remains the record format,
+but benchmark policy should be described as variable-shape scale support.
+
 Local benchmark training remains a diagnostic/reference workflow, not the
 benchmark contract. The default local runner trains continuously through the
 memory curriculum, keeps a single global step counter across memory-budget

@@ -126,3 +126,85 @@ imported results, and should not be the only place where score-reconstruction
 data exists. Future benchmark changes should preserve manifest-owned
 affine/resolution semantics and make every public result artifact independently
 auditable.
+
+## Next Sprint: Source Layer Consolidation
+
+An audit of `src/leibniz/` identified four categories of accretion worth
+addressing as a dedicated cleanup sprint. None of these changes protocol
+semantics; all improve internal consistency and remove silent duplication that
+makes future contract changes harder to reason about.
+
+**PR A — Resolve the `contract_artifacts` empty-package bug.** The
+`contract_artifacts/` package contains only a docstring. `submission_registries`
+calls `record_specs_from_package_contract("leibniz.contract_artifacts", ...)` at
+module scope, which will fail at runtime because no contract document is bundled
+there. The PR must decide: populate the package with the intended contract
+document, or remove the call and delete the placeholder package. Either direction
+requires a test asserting that `SubmissionRegistry` loads without error. This
+should be done first because its outcome shapes how other modules are structured.
+
+**PR B — Consolidate per-module field-extraction helpers into `RecordExtractor`.**
+Every module that reads a document defines private copies of `_as_string`,
+`_as_int`, `_as_float`, `_as_mapping`, and `_as_identifier`. By count:
+`_as_mapping` and `_as_identifier` each appear in approximately 27 modules;
+`_as_int` in 15; `_as_string` in 14. `records.py` already exports `RecordExtractor`
+with equivalent typed accessors. The PR should extend `RecordExtractor` to cover
+the full variant set used in practice (including `non_empty_string`,
+`positive_integer`, `finite_float`, and optional forms), then remove the private
+copies across all modules. The canonical idiom should be a module-scoped instance
+binding the module's error type: `_extract = RecordExtractor(error_type=FooValidationError)`.
+The incidental signature inconsistency — four modules use positional `field`
+rather than `*, field` — resolves automatically when callers switch to the method
+interface. The PR should not change validation semantics: modules that currently
+reject empty strings must continue to do so via the appropriate method variant.
+
+**PR C — Consolidate `_reference_sort_key` and `_first_duplicate_reference` into
+`artifacts.py`.** These helpers operate on `ArtifactReference` tuples and are
+copied nearly identically across `artifacts.py`, `model_operations.py`,
+`model_derivations.py`, `model_inspection.py`, `model_manifests.py`,
+`model_lineage.py`, `federation_ingest.py`, and `authority_indexes.py`. One
+canonical definition should live in `artifacts.py` (the type's home module) and
+be imported by the others. A generic `_first_duplicate` over `object` can
+accompany it. The PR is mechanical; its value is that future changes to sort
+order or duplicate detection apply once.
+
+**PR D — Collapse duplicated torch-adapter and operator-parameter helpers.**
+`_torch()` is defined identically in `model_operators.py` and `tensor_runtime.py`;
+the canonical definition belongs in `model_operators.py`. `_fixed_support_axes`
+and `_optional_positive_int_parameter` are defined in both `model_operators.py`
+and `operator_interpretation.py` with a subtle return-type divergence (`int` vs
+`int | None` for axis values). The PR should resolve which signature is correct —
+`operator_interpretation.py`'s `int | None` form is more general and should be
+preferred — define each helper once, and update the other module to import it.
+The PR description must explain what the return-type difference meant and which
+representation is semantically correct.
+
+**PR E — Deduplicate observation-formation geometry helpers between
+`observation_formation.py` and `tensor_runtime.py`.** Five items are defined in
+both: the `_VariationCoordinate` dataclass, `_sequence_center`,
+`_linear_affine_matrix`, `_affine_translation`, and `_sequence_relative_translation`.
+The class fields even diverge between the two files (`_SpatialAffineCoordinate`
+vs `_AffineMatrix2D`), indicating `tensor_runtime` was written independently
+rather than importing from the formation module. The canonical definitions belong
+in `observation_formation.py`; `tensor_runtime.py` should import them. The PR
+must reconcile the field-type divergence and explain which representation is
+correct.
+
+**PR F — Explicitly state the fate of the experiment-selection cluster.** The
+`selection.py`, `proposals.py`, `surrogates.py`, and `relationships.py` modules
+form a coherent active-learning / experiment-proposal system built across
+PRs #45–#134. `proposals.py` and `surrogates.py` are referenced as optional
+fields on submission publication bundles. `selection.py` is not imported by any
+`src/` module and has no CLI surface; it is reachable only through tests. The
+local architecture-proposal loop was removed in PR #238. The PR should make a
+deliberate decision: either add CLI surface so the selection workflow is reachable
+and document it as a supported path, or retire `selection.py` (and any modules
+that become unused as a result) with an explicit explanation in the PR body. A
+module that is tested but unreachable from any public entry point is not a
+protocol artifact.
+
+Sequencing: A first, then C and D in either order (both are mechanical and
+independent), then B (largest, touches the most files), then E (requires
+reconciling the field-type question), then F (requires a product decision). B
+should not land before A because A may change how `submission_registries` uses
+record extraction.

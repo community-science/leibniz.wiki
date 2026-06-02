@@ -102,14 +102,23 @@ field-specific preprocessing. `rank-collapse`/`flatten`,
 continue to follow the same rule: sugar aliases are mechanically derived from
 the canonical semantic descriptor and must not drift into separate semantics.
 
+PR #237 replaced memory-budget rungs with a competence-gated evaluation
+curriculum over internal distinguishable-state complexity. Evaluation remains a
+strict complexity-sorted sweep: Digits score integrates competence over the
+state complexity exposed by canvas size and nuisance extent, with canvas height
+and width growing independently on the benchmark materialization lattice. Keep
+the evaluation curriculum as the benchmark-facing contract, not a training
+recipe.
+
 Local benchmark training remains a diagnostic/reference workflow, not the
-benchmark contract. The default local runner trains continuously through the
-memory curriculum, keeps a single global step counter across memory-budget
-expansions, resets the plateau scheduler phase when a new memory budget is
-introduced, and requires progressive learning-rate reductions before treating a
-stage as exhausted. Use these runs to check protocol health and console
-materialization, but avoid adding richer training recipes to the protocol
-surface.
+benchmark contract. The default local runner now uses a separate structured
+training curriculum that copies the competence gate mechanics while preserving
+one global step counter, replaying earlier unlocked rungs, and checking only
+the current frontier for gate decisions. Digits training warms nuisance extent
+from canonical observations to full nuisance at the base canvas, then keeps
+nuisance at `1.0` permanently while expanding canvas size. Do not reintroduce
+memory-budget rungs, step-indexed curriculum growth, validation-loss target
+options, or nuisance resets on canvas expansion.
 
 Current follow-up: keep result publication and console materialization aligned
 with the evidence contract. Console views are derived state over local or

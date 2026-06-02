@@ -86,6 +86,12 @@ model key; changing cost-axis views must preserve that selection, and selecting
 a measured model in the performance view drives the inspector. Do not
 reintroduce a separate model selector rail inside the model inspector.
 
+PR #235 grouped benchmark cost-axis views into Model, Inference, and Training
+sections. Parameters and storage are separate model costs; inference compute is
+a per-sample model cost; training compute is aggregate run compute accumulated
+from the model operation trace during training. Do not reintroduce downstream
+`steps * batch * inference` training-compute estimates or FLOPs-specific naming.
+
 Local benchmark training remains a diagnostic/reference workflow, not the
 benchmark contract. The default local runner trains continuously through the
 memory curriculum, keeps a single global step counter across memory-budget

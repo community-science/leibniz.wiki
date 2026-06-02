@@ -57,35 +57,33 @@ target-first contract-collapse sprint and source-line ratchet experiment ended.
 Do not use line-count targets, hand-authored inventories, or generated
 traceability reports as review gates.
 
-PR #228 added generic live resolution discriminability analysis to observation
-formation. The digits benchmark now declares a manifest-owned scalar
-`resolution_analysis.discriminability_margin`, removes its fixed per-element
-canvas extent from materialization, and derives the sampled-canvas floor from
-component separation under transform-boundary cases. Keep this behavior
-benchmark-manifest driven and field-agnostic; do not add digits-specific source
-logic or fixed-shape architecture compatibility.
+PRs #228 and #229 established the current Digits observation semantics.
+Resolution analysis and affine variation are benchmark-manifest owned: Digits
+declares the discriminability floor, sampled canvas behavior, and upright
+affine envelope in benchmark artifacts, while the core formation and sampling
+machinery stays field-agnostic. Do not reintroduce trainer-specific resolution
+rules, fixed-shape compatibility shortcuts, or digits-only source logic in core
+protocol layers.
 
-PR #229 generalized spatial augmentation as homogeneous affine matrix
-coordinates. Translation, scale, shear, and coupled linear effects now share a
-single observation-formation contract; the digits benchmark declares an
-offline-conservative, upright-readable affine envelope so normal training and
-evaluation sampling does not depend on runtime rejection. Runtime acceptance
-checks, counters, and bounded rejection-cache machinery remain generic
-instrumentation/backstops for future benchmark-owned proposal spaces.
+PR #232 returned Digits to single-label finite-outcome scoring. A Digits
+submission now predicts a probability distribution over the digit identity for
+each generated observation. Published evidence must contain enough sampled
+measurements, accepted events, probability measures, protocol metadata, model
+inspection, and sampled-competence aggregates for an external reader to
+reconstruct the score without relying on the local console.
 
-PR #230 separated benchmark/evaluation contracts from the transitional local
-training workflow and defined Digits as a variable-length token-sequence task.
-The benchmark contract is now exact full-sequence scoring: a model receives
-credit only for assigning probability to the complete observed digit sequence,
-with autoregressive finite-token sequence interfaces representing digit tokens
-until an end-of-sequence decision. Keep this repository focused on benchmark
-task definition, observation formation, model-interface contracts, and scoring
-evidence; richer training recipes should move to a separate repository.
+Local benchmark training remains a diagnostic/reference workflow, not the
+benchmark contract. The default local runner trains continuously through the
+memory curriculum, keeps a single global step counter across memory-budget
+expansions, resets the plateau scheduler phase when a new memory budget is
+introduced, and requires progressive learning-rate reductions before treating a
+stage as exhausted. Use these runs to check protocol health and console
+materialization, but avoid adding richer training recipes to the protocol
+surface.
 
-Current benchmark follow-up: prepare for removing the local training recipe
-from this source tree while preserving the evaluation contract and result
-materialization paths needed to score external submissions. Future training
-work should target the sequence interface rather than treating Digits as a flat
-finite classifier, should infer sequence length from the observation, and should
-continue to treat affine/resolution behavior as manifest-owned benchmark
-semantics rather than trainer-specific logic.
+Current follow-up: keep result publication and console materialization aligned
+with the evidence contract. Console views are derived state over local or
+imported results, and should not be the only place where score-reconstruction
+data exists. Future benchmark changes should preserve manifest-owned
+affine/resolution semantics and make every public result artifact independently
+auditable.

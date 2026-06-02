@@ -80,6 +80,12 @@ scale and the positive integer domain they support. The existing
 `positive-variable-shape-envelope` schema literal remains the record format,
 but benchmark policy should be described as variable-shape scale support.
 
+PR #234 aligned benchmark console model selection. The performance plot,
+leaderboard table, and model inspector now share one benchmark-scoped selected
+model key; changing cost-axis views must preserve that selection, and selecting
+a measured model in the performance view drives the inspector. Do not
+reintroduce a separate model selector rail inside the model inspector.
+
 Local benchmark training remains a diagnostic/reference workflow, not the
 benchmark contract. The default local runner trains continuously through the
 memory curriculum, keeps a single global step counter across memory-budget

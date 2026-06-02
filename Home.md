@@ -92,6 +92,16 @@ a per-sample model cost; training compute is aggregate run compute accumulated
 from the model operation trace during training. Do not reintroduce downstream
 `steps * batch * inference` training-compute estimates or FLOPs-specific naming.
 
+PR #236 expanded the public model-builder operator surface around canonical
+general operators. `local-affine` is the general learned local-window operator,
+with `convolution` only a narrow syntax alias for the matching specialization.
+`fixed-support-affine` projects variable spatial inputs to fixed `O x N x M`
+support so fixed-shape convnets can run on Digits' random canvas sizes without
+field-specific preprocessing. `rank-collapse`/`flatten`,
+`affine-readout`/`dense`, and `local-aggregation`/`adaptive-pooling` should
+continue to follow the same rule: sugar aliases are mechanically derived from
+the canonical semantic descriptor and must not drift into separate semantics.
+
 Local benchmark training remains a diagnostic/reference workflow, not the
 benchmark contract. The default local runner trains continuously through the
 memory curriculum, keeps a single global step counter across memory-budget

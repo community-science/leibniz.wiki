@@ -156,15 +156,13 @@ rather than `*, field` — resolves automatically when callers switch to the met
 interface. The PR should not change validation semantics: modules that currently
 reject empty strings must continue to do so via the appropriate method variant.
 
-**PR C — Consolidate `_reference_sort_key` and `_first_duplicate_reference` into
-`artifacts.py`.** These helpers operate on `ArtifactReference` tuples and are
-copied nearly identically across `artifacts.py`, `model_operations.py`,
-`model_derivations.py`, `model_inspection.py`, `model_manifests.py`,
-`model_lineage.py`, `federation_ingest.py`, and `authority_indexes.py`. One
-canonical definition should live in `artifacts.py` (the type's home module) and
-be imported by the others. A generic `_first_duplicate` over `object` can
-accompany it. The PR is mechanical; its value is that future changes to sort
-order or duplicate detection apply once.
+**PR C — ✓ #240 — Consolidate reference sort and duplicate helpers into
+`artifacts.py`.** `reference_sort_key`, `first_duplicate_reference`, and
+`first_duplicate` were each defined identically across up to eight modules.
+The canonical definitions now live in `artifacts.py` and are exported from its
+public surface. `model_inspection` and `authority_indexes` had divergent return
+types; both were unified to the canonical `str | None` ContentDigest form with
+no test relying on the previous return values.
 
 **PR D — Collapse duplicated torch-adapter and operator-parameter helpers.**
 `_torch()` is defined identically in `model_operators.py` and `tensor_runtime.py`;
@@ -201,8 +199,8 @@ that become unused as a result) with an explicit explanation in the PR body. A
 module that is tested but unreachable from any public entry point is not a
 protocol artifact.
 
-Sequencing: A done. Next: C and D in either order (both are mechanical and
-independent), then B (largest, touches the most files), then E (requires
-reconciling the field-type question), then F (requires a product decision). B
-should not land before A because A may change how `submission_registries` uses
+Sequencing: A and C done. Next: D (mechanical, independent), then B (largest,
+touches the most files), then E (requires reconciling the field-type question),
+then F (requires a product decision). B should not land before A because A may
+change how `submission_registries` uses
 record extraction.

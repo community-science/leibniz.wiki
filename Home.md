@@ -141,20 +141,14 @@ inline `RecordSpec` definitions. Removed `record_specs_from_package_contract`
 from `records.py` and `record_contract_set_from_package` from
 `record_contracts.py` entirely, as `submission_registries` was their only caller.
 
-**PR B — Consolidate per-module field-extraction helpers into `RecordExtractor`.**
-Every module that reads a document defines private copies of `_as_string`,
-`_as_int`, `_as_float`, `_as_mapping`, and `_as_identifier`. By count:
-`_as_mapping` and `_as_identifier` each appear in approximately 27 modules;
-`_as_int` in 15; `_as_string` in 14. `records.py` already exports `RecordExtractor`
-with equivalent typed accessors. The PR should extend `RecordExtractor` to cover
-the full variant set used in practice (including `non_empty_string`,
-`positive_integer`, `finite_float`, and optional forms), then remove the private
-copies across all modules. The canonical idiom should be a module-scoped instance
-binding the module's error type: `_extract = RecordExtractor(error_type=FooValidationError)`.
-The incidental signature inconsistency — four modules use positional `field`
-rather than `*, field` — resolves automatically when callers switch to the method
-interface. The PR should not change validation semantics: modules that currently
-reject empty strings must continue to do so via the appropriate method variant.
+**PR B — ✓ #242 — Consolidate per-module field-extraction helpers into `RecordExtractor`.**
+Removed ~150 private `_as_*` / `_optional_*` helpers from 28 modules (net −674
+lines). `RecordExtractor` gained eight new methods: `non_empty_string`,
+`optional_string`, `positive_integer`, `optional_integer`, `float`,
+`finite_float`, `optional_float`, `optional_mapping`. Each module now holds a
+single `_extract = RecordExtractor(error_type=FooValidationError)` instance. Four
+helpers with genuinely different input semantics are intentionally kept in
+`local_results.py` and `submissions.py`. A policy test enforces no new copies.
 
 **PR C — ✓ #240 — Consolidate reference sort and duplicate helpers into
 `artifacts.py`.** `reference_sort_key`, `first_duplicate_reference`, and
@@ -198,6 +192,5 @@ that become unused as a result) with an explicit explanation in the PR body. A
 module that is tested but unreachable from any public entry point is not a
 protocol artifact.
 
-Sequencing: A, C, and D done. Next: B (largest, touches the most files), then
-E (requires reconciling the field-type question), then F (requires a product
-decision).
+Sequencing: A, B, C, and D done. Next: E (requires reconciling the field-type
+question), then F (requires a product decision).

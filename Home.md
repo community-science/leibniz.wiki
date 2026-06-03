@@ -135,6 +135,13 @@ swallows unexpected loader failures. Continue avoiding compatibility shims or
 old-name sentinel tests for removed interfaces; prefer current generic
 contracts such as unknown-field rejection.
 
+PR #246 made the console dev-server result watcher resilient to local
+`results/` replacement. Result roots still define the `--result-root` data
+contract, while watcher paths include stable parent directories and re-add
+recreated result roots so ignored local result checkouts can be deleted,
+cloned, or rebuilt without restarting the console. Keep materialized
+`results/views/` writes filtered to avoid refresh loops.
+
 ## Completed Sprint: Source Layer Consolidation
 
 An audit of `src/leibniz/` identified four categories of accretion addressed

@@ -127,21 +127,19 @@ data exists. Future benchmark changes should preserve manifest-owned
 affine/resolution semantics and make every public result artifact independently
 auditable.
 
-## Next Sprint: Source Layer Consolidation
+## Active Sprint: Source Layer Consolidation
 
 An audit of `src/leibniz/` identified four categories of accretion worth
 addressing as a dedicated cleanup sprint. None of these changes protocol
 semantics; all improve internal consistency and remove silent duplication that
 makes future contract changes harder to reason about.
 
-**PR A — Resolve the `contract_artifacts` empty-package bug.** The
-`contract_artifacts/` package contains only a docstring. `submission_registries`
-calls `record_specs_from_package_contract("leibniz.contract_artifacts", ...)` at
-module scope, which will fail at runtime because no contract document is bundled
-there. The PR must decide: populate the package with the intended contract
-document, or remove the call and delete the placeholder package. Either direction
-requires a test asserting that `SubmissionRegistry` loads without error. This
-should be done first because its outcome shapes how other modules are structured.
+**PR A — ✓ #239 — Remove `contract_artifacts` package.** Removed the
+`contract_artifacts/` package and its bundled JSON contract document. Replaced
+the `record_specs_from_package_contract` call in `submission_registries` with
+inline `RecordSpec` definitions. Removed `record_specs_from_package_contract`
+from `records.py` and `record_contract_set_from_package` from
+`record_contracts.py` entirely, as `submission_registries` was their only caller.
 
 **PR B — Consolidate per-module field-extraction helpers into `RecordExtractor`.**
 Every module that reads a document defines private copies of `_as_string`,
@@ -203,7 +201,7 @@ that become unused as a result) with an explicit explanation in the PR body. A
 module that is tested but unreachable from any public entry point is not a
 protocol artifact.
 
-Sequencing: A first, then C and D in either order (both are mechanical and
+Sequencing: A done. Next: C and D in either order (both are mechanical and
 independent), then B (largest, touches the most files), then E (requires
 reconciling the field-type question), then F (requires a product decision). B
 should not land before A because A may change how `submission_registries` uses

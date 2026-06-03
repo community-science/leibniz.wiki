@@ -120,13 +120,6 @@ nuisance at `1.0` permanently while expanding canvas size. Do not reintroduce
 memory-budget rungs, step-indexed curriculum growth, validation-loss target
 options, or nuisance resets on canvas expansion.
 
-Current follow-up: keep result publication and console materialization aligned
-with the evidence contract. Console views are derived state over local or
-imported results, and should not be the only place where score-reconstruction
-data exists. Future benchmark changes should preserve manifest-owned
-affine/resolution semantics and make every public result artifact independently
-auditable.
-
 PR #245 tightened protocol and console cleanup boundaries. Digest string parsing
 now goes through `ContentDigest.from_string`, console data transport explicitly
 parses the artifact index/details that Python emits, benchmark result views
@@ -156,6 +149,24 @@ plot points only, while leaderboards and frontiers are composed from accepted
 evaluation records. The console model inspector is again the single place for
 candidate model/training detail, and accepted evaluation records replace
 matching in-training estimates in the performance plot.
+
+PR #252 made benchmark evaluation bundles the result contract and removed the
+old publication/proposal/federation path. `benchmark evaluate` now consumes a
+valid checkpoint artifact sidecar rather than a training summary, and accepted
+Absolute results are self-contained benchmark evaluation bundles under
+`results/evaluations/`. Relative evidence is a peer benchmark competition
+bundle under `results/evaluations/<benchmark>/competitions/`, generated from two
+accepted evaluation bundles and their checkpoint artifacts. Training records and
+checkpoint artifacts remain local workflow inputs, but benchmark result views
+must be reconstructed from accepted evaluation and competition bundles plus
+tentative in-training estimates.
+
+Current follow-up: keep the result repository scaffold and console
+materialization aligned with the new flow. The durable local result roots are
+`results/training/`, `results/models/`, `results/evaluations/`, and
+`results/views/`; do not reintroduce standalone `measurements/`,
+`model-inspections/`, publication bundles, proposals, work queues, or federation
+ingest as downstream benchmark result surfaces.
 
 Next PR follow-up: replace the current first-pass relative competition rating
 projection with a more stable batch ranking structure over stored competition
@@ -220,7 +231,7 @@ surface policy test both pass.
 **PR F — ✓ #244 — Retire `selection.py` and its tests.** `selection.py` had
 no `src/` importer and no CLI surface after PR #238 removed the local
 architecture-proposal loop. It was reachable only through tests. Retired with
-explicit rationale. `relationships.py` is kept because `proposals.py` imports
-`RelationshipFitRecord` from it as part of the submission publication bundle.
+explicit rationale. Later result-bundle cleanup removed the remaining
+proposal/publication path entirely.
 
 Sequencing: all six PRs (A–F) complete. Sprint closed.

@@ -127,6 +127,14 @@ data exists. Future benchmark changes should preserve manifest-owned
 affine/resolution semantics and make every public result artifact independently
 auditable.
 
+Next PR follow-up: replace the current first-pass relative competition rating
+projection with a more stable batch ranking structure over stored competition
+evidence. Prefer a deterministic Bradley-Terry/Elo-like fit from the pairwise
+competition table, with an explicit path toward sample/opponent counts,
+provisional status, and rating uncertainty. The current relative view should
+remain understood as a harness validation step, not the final competition
+ranking contract.
+
 PR #245 tightened protocol and console cleanup boundaries. Digest string parsing
 now goes through `ContentDigest.from_string`, console data transport explicitly
 parses the artifact index/details that Python emits, benchmark result views

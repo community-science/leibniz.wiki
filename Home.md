@@ -164,16 +164,22 @@ public surface. `model_inspection` and `authority_indexes` had divergent return
 types; both were unified to the canonical `str | None` ContentDigest form with
 no test relying on the previous return values.
 
-**PR D — Collapse duplicated torch-adapter and operator-parameter helpers.**
-`_torch()` is defined identically in `model_operators.py` and `tensor_runtime.py`;
-the canonical definition belongs in `model_operators.py`. `_fixed_support_axes`
-and `_optional_positive_int_parameter` are defined in both `model_operators.py`
-and `operator_interpretation.py` with a subtle return-type divergence (`int` vs
-`int | None` for axis values). The PR should resolve which signature is correct —
-`operator_interpretation.py`'s `int | None` form is more general and should be
-preferred — define each helper once, and update the other module to import it.
-The PR description must explain what the return-type difference meant and which
-representation is semantically correct.
+**PR D — Consolidate all PyTorch dependence into `tensor_runtime.py`.**
+Four files currently touch `torch` directly: `tensor_runtime.py` (the intended
+adapter), `model_operators.py` (builds `nn.Sequential` and `nn.Module` layers),
+`benchmark_runner.py` (training loop, optimizer, seed), and `formation_timing.py`
+(`torch.cuda.synchronize`). All direct `torch` usage outside `tensor_runtime.py`
+should be moved into it or surfaced through it. For `model_operators.py` this
+means extracting the `torch_model()` / `torch_operation_modules()` torch-building
+logic into `tensor_runtime.py` while leaving semantic interpretation in
+`model_operators.py`. For `benchmark_runner.py` and `formation_timing.py` the
+few direct `torch.*` calls become calls into `tensor_runtime`. The `_torch()`
+duplication resolves as a consequence: it lives only in `tensor_runtime.py`.
+`_fixed_support_axes` and `_optional_positive_int_parameter` in `model_operators.py`
+vs `operator_interpretation.py` should also be resolved in this PR: the
+`int | None` form in `operator_interpretation.py` is more correct (axes are
+optional constraints), so it becomes canonical and `model_operators.py` imports
+from `operator_interpretation.py`.
 
 **PR E — Deduplicate observation-formation geometry helpers between
 `observation_formation.py` and `tensor_runtime.py`.** Five items are defined in

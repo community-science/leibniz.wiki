@@ -127,6 +127,14 @@ data exists. Future benchmark changes should preserve manifest-owned
 affine/resolution semantics and make every public result artifact independently
 auditable.
 
+PR #245 tightened protocol and console cleanup boundaries. Digest string parsing
+now goes through `ContentDigest.from_string`, console data transport explicitly
+parses the artifact index/details that Python emits, benchmark result views
+reject unknown top-level fields generically, and artifact discovery no longer
+swallows unexpected loader failures. Continue avoiding compatibility shims or
+old-name sentinel tests for removed interfaces; prefer current generic
+contracts such as unknown-field rejection.
+
 ## Completed Sprint: Source Layer Consolidation
 
 An audit of `src/leibniz/` identified four categories of accretion addressed

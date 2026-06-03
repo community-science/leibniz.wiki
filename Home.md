@@ -164,22 +164,15 @@ public surface. `model_inspection` and `authority_indexes` had divergent return
 types; both were unified to the canonical `str | None` ContentDigest form with
 no test relying on the previous return values.
 
-**PR D — Consolidate all PyTorch dependence into `tensor_runtime.py`.**
-Four files currently touch `torch` directly: `tensor_runtime.py` (the intended
-adapter), `model_operators.py` (builds `nn.Sequential` and `nn.Module` layers),
-`benchmark_runner.py` (training loop, optimizer, seed), and `formation_timing.py`
-(`torch.cuda.synchronize`). All direct `torch` usage outside `tensor_runtime.py`
-should be moved into it or surfaced through it. For `model_operators.py` this
-means extracting the `torch_model()` / `torch_operation_modules()` torch-building
-logic into `tensor_runtime.py` while leaving semantic interpretation in
-`model_operators.py`. For `benchmark_runner.py` and `formation_timing.py` the
-few direct `torch.*` calls become calls into `tensor_runtime`. The `_torch()`
-duplication resolves as a consequence: it lives only in `tensor_runtime.py`.
-`_fixed_support_axes` and `_optional_positive_int_parameter` in `model_operators.py`
-vs `operator_interpretation.py` should also be resolved in this PR: the
-`int | None` form in `operator_interpretation.py` is more correct (axes are
-optional constraints), so it becomes canonical and `model_operators.py` imports
-from `operator_interpretation.py`.
+**PR D — ✓ #241 — Consolidate all PyTorch dependence into `tensor_runtime.py`.**
+All direct `torch` usage moved out of `model_operators.py`, `benchmark_runner.py`,
+and `formation_timing.py` into `tensor_runtime.py`. Added twelve new public
+functions to `tensor_runtime` covering architecture building, optimizer/scheduler
+construction, tensor creation, seeding, and synchronization. Renamed
+`torch_module` → `sequential_module` and `torch_operation_modules` →
+`operation_modules` on `ExecutableModelOperator`. Policy test upgraded to a
+`\btorch` substring scan so torch-prefixed identifiers outside `tensor_runtime.py`
+also fail CI.
 
 **PR E — Deduplicate observation-formation geometry helpers between
 `observation_formation.py` and `tensor_runtime.py`.** Five items are defined in
@@ -205,8 +198,6 @@ that become unused as a result) with an explicit explanation in the PR body. A
 module that is tested but unreachable from any public entry point is not a
 protocol artifact.
 
-Sequencing: A and C done. Next: D (mechanical, independent), then B (largest,
-touches the most files), then E (requires reconciling the field-type question),
-then F (requires a product decision). B should not land before A because A may
-change how `submission_registries` uses
-record extraction.
+Sequencing: A, C, and D done. Next: B (largest, touches the most files), then
+E (requires reconciling the field-type question), then F (requires a product
+decision).

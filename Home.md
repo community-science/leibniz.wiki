@@ -127,12 +127,12 @@ data exists. Future benchmark changes should preserve manifest-owned
 affine/resolution semantics and make every public result artifact independently
 auditable.
 
-## Active Sprint: Source Layer Consolidation
+## Completed Sprint: Source Layer Consolidation
 
-An audit of `src/leibniz/` identified four categories of accretion worth
-addressing as a dedicated cleanup sprint. None of these changes protocol
-semantics; all improve internal consistency and remove silent duplication that
-makes future contract changes harder to reason about.
+An audit of `src/leibniz/` identified four categories of accretion addressed
+across six PRs. None changed protocol semantics; all improved internal
+consistency and removed silent duplication that makes future contract changes
+harder to reason about.
 
 **PR A — ✓ #239 — Remove `contract_artifacts` package.** Removed the
 `contract_artifacts/` package and its bundled JSON contract document. Replaced
@@ -179,17 +179,10 @@ shared items (`AffineMatrix2D`, `VariationCoordinate`, `affine_translation`,
 were made non-private and added to `__all__` so pyright strict-mode and the
 surface policy test both pass.
 
-**PR F — Explicitly state the fate of the experiment-selection cluster.** The
-`selection.py`, `proposals.py`, `surrogates.py`, and `relationships.py` modules
-form a coherent active-learning / experiment-proposal system built across
-PRs #45–#134. `proposals.py` and `surrogates.py` are referenced as optional
-fields on submission publication bundles. `selection.py` is not imported by any
-`src/` module and has no CLI surface; it is reachable only through tests. The
-local architecture-proposal loop was removed in PR #238. The PR should make a
-deliberate decision: either add CLI surface so the selection workflow is reachable
-and document it as a supported path, or retire `selection.py` (and any modules
-that become unused as a result) with an explicit explanation in the PR body. A
-module that is tested but unreachable from any public entry point is not a
-protocol artifact.
+**PR F — ✓ #244 — Retire `selection.py` and its tests.** `selection.py` had
+no `src/` importer and no CLI surface after PR #238 removed the local
+architecture-proposal loop. It was reachable only through tests. Retired with
+explicit rationale. `relationships.py` is kept because `proposals.py` imports
+`RelationshipFitRecord` from it as part of the submission publication bundle.
 
-Sequencing: A, B, C, D, and E done. Next: F (requires a product decision).
+Sequencing: all six PRs (A–F) complete. Sprint closed.

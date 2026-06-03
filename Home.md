@@ -142,6 +142,13 @@ recreated result roots so ignored local result checkouts can be deleted,
 cloned, or rebuilt without restarting the console. Keep materialized
 `results/views/` writes filtered to avoid refresh loops.
 
+PR #247 clarified the benchmark model workbench provenance view. The final
+flow item is now Provenance, and its count is derived from the same
+architecture, manifest/package, benchmark, measurement, model-artifact, and
+training-provenance references rendered in the detail panel. Do not describe
+local reference-training runs as missing artifacts merely because they have no
+exported model artifact files.
+
 ## Completed Sprint: Source Layer Consolidation
 
 An audit of `src/leibniz/` identified four categories of accretion addressed

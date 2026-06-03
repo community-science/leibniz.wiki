@@ -168,16 +168,16 @@ construction, tensor creation, seeding, and synchronization. Renamed
 `\btorch` substring scan so torch-prefixed identifiers outside `tensor_runtime.py`
 also fail CI.
 
-**PR E — Deduplicate observation-formation geometry helpers between
-`observation_formation.py` and `tensor_runtime.py`.** Five items are defined in
-both: the `_VariationCoordinate` dataclass, `_sequence_center`,
-`_linear_affine_matrix`, `_affine_translation`, and `_sequence_relative_translation`.
-The class fields even diverge between the two files (`_SpatialAffineCoordinate`
-vs `_AffineMatrix2D`), indicating `tensor_runtime` was written independently
-rather than importing from the formation module. The canonical definitions belong
-in `observation_formation.py`; `tensor_runtime.py` should import them. The PR
-must reconcile the field-type divergence and explain which representation is
-correct.
+**PR E — ✓ #243 — Deduplicate observation-formation geometry helpers between
+`observation_formation.py` and `tensor_runtime.py`.** Removed five duplicate
+definitions from `tensor_runtime.py`; `observation_formation.py` is now the
+sole canonical home. The `_SpatialAffineCoordinate` wrapper was removed in
+favour of the flat `_VariationCoordinate(sequence_index, matrix)` design from
+`tensor_runtime.py`, with `coordinate_system` validated at parse time. The six
+shared items (`AffineMatrix2D`, `VariationCoordinate`, `affine_translation`,
+`linear_affine_matrix`, `sequence_center`, `sequence_relative_translation`)
+were made non-private and added to `__all__` so pyright strict-mode and the
+surface policy test both pass.
 
 **PR F — Explicitly state the fate of the experiment-selection cluster.** The
 `selection.py`, `proposals.py`, `surrogates.py`, and `relationships.py` modules
@@ -192,5 +192,4 @@ that become unused as a result) with an explicit explanation in the PR body. A
 module that is tested but unreachable from any public entry point is not a
 protocol artifact.
 
-Sequencing: A, B, C, and D done. Next: E (requires reconciling the field-type
-question), then F (requires a product decision).
+Sequencing: A, B, C, D, and E done. Next: F (requires a product decision).

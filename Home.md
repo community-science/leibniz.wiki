@@ -232,6 +232,14 @@ implementation interface, so future work can move behavior behind
 allows only the exact `benchmark.py` entry point under benchmark roots; other
 benchmark-root Python files remain rejected.
 
+PR #259 moved Digits' benchmark declarations into Python-owned construction.
+`src/leibniz/benchmarks/digits/benchmark.py` now constructs the Digits manifest,
+latent-factor declaration, materialization declaration, observation-formation
+declaration, and observation generator directly. The exported declaration
+documents remain checked artifacts, but Digits no longer reads them as runtime
+authority. This is the first concrete benchmark on the intended path where
+`benchmark.py` is the readable source of truth.
+
 A follow-up PR should improve the training-process estimate of benchmark score.
 The current estimate is a validation-loss proxy and can materially overstate
 the later accepted Absolute Score; it should either be calibrated against the
@@ -285,52 +293,86 @@ Migration sequence:
    `src/leibniz/`, add a benchmark implementation loader for benchmark roots,
    allow `benchmark.py` as the benchmark implementation entry point, and route
    `load_observation_generator(benchmark_root)` through the loader.
-2. Move Digits' generated-observation declarations into Python-owned
-   construction. `src/leibniz/benchmarks/digits/benchmark.py` should directly
-   construct or return the benchmark manifest, latent-factor declaration,
-   materialization declaration, observation formation declaration, and
-   observation generator. Existing JSON documents should become exported
-   artifacts cross-checked against the Python implementation, not the source
-   read by training/evaluation.
+2. Completed in PR #259: move Digits' generated-observation declarations into
+   Python-owned construction. `src/leibniz/benchmarks/digits/benchmark.py`
+   directly constructs the benchmark manifest, latent-factor declaration,
+   materialization declaration, observation-formation declaration, and
+   observation generator. Existing JSON documents are exported artifacts
+   cross-checked against the Python implementation, not the source read by
+   training/evaluation.
 3. Replace file-system benchmark discovery that looks for `manifest` documents
    with implementation discovery. CLI benchmark selection, console artifact
    indexing, local result materialization, and protocol authority scans should
    ask benchmark implementations for their manifest/reference records rather
    than walking hand-authored manifest files as authority.
-4. Define external validation source interfaces. A benchmark implementation
+4. Tighten the sample-generation protocol boundary. Because benchmarks now own
+   sample generation, `src/leibniz/` should stop carrying field-specific
+   machinery whose only purpose is constructing image-like observations. Core
+   code should define the generic sample/result interfaces, typed tensor-like
+   payload contracts, complexity metadata, outcome spaces, and evidence records
+   that every benchmark must satisfy. Benchmark implementations should return
+   generic protocol objects, such as typed tensors or other benchmark-declared
+   sample payloads, rather than relying on core image-construction helpers.
+5. Retire core image-construction machinery once Digits no longer needs it as a
+   shared runtime dependency. The likely removal surface includes genericized
+   or benchmark-owned replacements for observation formation, component-mark
+   rasterization, field-specific geometry helpers, and any source-layer code
+   that exists only to render synthetic images. Keep only the parts that are
+   truly cross-benchmark protocol concepts, such as typed payload shape,
+   complexity class declarations, reproducibility identifiers, sample ids,
+   accepted events, scoring evidence, and resource measurements.
+6. Generalize complexity/curriculum contracts for non-image benchmarks. Chess is
+   the next benchmark to add, so the common interface should not assume spatial
+   fields, materialized canvases, affine nuisance transforms, or finite rendered
+   component vocabularies. Core should ask benchmarks for benchmark-independent
+   concepts: outcome space, sample payload type, complexity coordinates or
+   classes, curriculum frontier/gating behavior, validation sources, and score
+   evidence. Digits' canvas/state-complexity curriculum and Chess' position or
+   game-state complexity should both fit through the same clean protocol.
+7. Define external validation source interfaces. A benchmark implementation
    should be able to declare validation sources such as MNIST and return
    core-defined validation datasets/samples after download or local fixture
    loading. Source records should include source id, benchmark id, outcome
    mapping, split/version, checksum or content digest, license/citation
-   metadata when available, parser/adaptation identity, sample count, and
-   scoring mechanic.
-5. Add validation result evidence independent of Absolute and Relative benchmark
+   metadata when available, parser/adaptation identity, sample count, payload
+   type, complexity annotations when applicable, and scoring mechanic.
+8. Add validation result evidence independent of Absolute and Relative benchmark
    scores. The first implementation can evaluate a checkpoint on MNIST and
    record accepted-mass and accuracy diagnostics, but the design should allow a
    validation suite score to be generated from a weighted or otherwise declared
    aggregate over multiple validation sources.
-6. Add validation view materialization and console presentation after the
+9. Add validation view materialization and console presentation after the
    durable evidence contract is clear. Validation should be a separate score
    frame from Absolute and Relative unless a later PR explicitly defines a
    combined frontier frame.
-7. Once benchmark implementations are authoritative, remove hand-authored
+10. Once benchmark implementations are authoritative, remove hand-authored
    benchmark JSON manifest loading from core evaluation paths. Keep JSON export
    commands only where useful for protocol inspection, publication, or backwards
    comparison during the unstable pre-release period.
 
 Reasonable next PRs:
 
-- Digits implementation PR: make `digits/benchmark.py` construct the current
-  Digits declarations directly and add cross-check tests proving exported JSON
-  records match the Python implementation.
 - Discovery PR: replace manifest-file benchmark discovery in CLI, local result
   materialization, and console data with benchmark implementation discovery.
+- Sample payload boundary PR: define the core typed sample payload protocol and
+  migrate Digits generation to return that protocol object explicitly. This PR
+  should identify which current image-construction modules can become
+  benchmark-owned or be deleted.
+- Core image-machinery removal PR: remove from `src/` the code that exists only
+  to construct synthetic images once the Digits implementation owns that
+  behavior. Do not preserve compatibility shims for the old formation path.
+- Complexity contract PR: define benchmark-independent complexity coordinates,
+  classes, and curriculum/frontier gate hooks that can cover both Digits and a
+  future Chess benchmark without assuming spatial tensors.
+- Chess benchmark skeleton PR: add a minimal Chess benchmark implementation or
+  fixture-backed prototype to pressure-test the sample payload and complexity
+  interfaces before the MNIST validation work overfits the API to images.
 - Validation contract PR: add `ValidationSource`, validation samples/datasets,
   validation result bundles, and a local fixture-backed source so the contract
   is testable without network access.
 - MNIST PR: implement MNIST as a Digits validation source with download/cache,
-  checksum verification, parsing, label mapping to `digit-*` outcomes, field
-  adaptation, accepted-mass scoring, and accuracy diagnostics.
+  checksum verification, parsing, label mapping to `digit-*` outcomes, typed
+  tensor adaptation, accepted-mass scoring, and accuracy diagnostics.
 - Validation aggregation PR: define validation suites and weighted or otherwise
   declared multi-source aggregation after at least one real source and one
   fixture source exist.
@@ -343,8 +385,20 @@ Design constraints for this migration:
   small, explicit, unsurprising, and straightforward to implement. Avoid clever
   registration magic, sprawling inheritance hierarchies, implicit global state,
   or boilerplate-heavy patterns that obscure what a benchmark does.
+- Benchmark implementations own sample generation and domain adaptation. Core
+  code should not know how to draw Digits images, parse MNIST pixels, or build
+  Chess positions except through generic typed sample/evidence interfaces.
+- Core benchmark APIs should focus on shared protocol information: outcome
+  spaces, sample payload typing, complexity coordinates/classes, curriculum or
+  evaluation gates, reproducibility metadata, resource measurements, and
+  durable evidence records.
+- Avoid image-first abstractions in new core contracts. Spatial tensors are one
+  possible sample payload, not the benchmark abstraction.
 - Do not make MNIST a special core case. MNIST should be the first external
   validation source implemented by the Digits benchmark package.
+- Do not make Chess a special core case either. Use Chess to keep the benchmark
+  protocol honest about non-image samples, richer structure, and different
+  complexity axes.
 - Do not let arbitrary benchmark Python silently define durable evidence shape.
   Benchmark implementations may load and adapt data, but they must return
   core-defined validation/evaluation objects and records.

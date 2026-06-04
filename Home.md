@@ -161,20 +161,28 @@ checkpoint artifacts remain local workflow inputs, but benchmark result views
 must be reconstructed from accepted evaluation and competition bundles plus
 tentative in-training estimates.
 
-Current follow-up: keep the result repository scaffold and console
-materialization aligned with the new flow. The durable local result roots are
-`results/training/`, `results/models/`, `results/evaluations/`, and
-`results/views/`; do not reintroduce standalone `measurements/`,
-`model-inspections/`, publication bundles, proposals, work queues, or federation
-ingest as downstream benchmark result surfaces.
+PR #253 consolidated the local benchmark workflow under
+`leibniz benchmark`. `benchmark train` auto-discovers pending architecture
+manifests from `results/training/<benchmark>/pending/`, runs the selected
+packaged benchmarks by default, skips deterministic completed training runs,
+and moves completed queue entries to the sibling `completed/` directory.
+`benchmark evaluate` now owns both Absolute and Relative evidence generation:
+it discovers completed training-run checkpoint sidecars when no explicit
+checkpoint is supplied, ignores pending architecture manifests and in-progress
+training records, writes accepted Absolute evaluation bundles, completes
+missing pairwise Relative competition bundles, and refreshes benchmark-scoped
+views under `results/views/<benchmark>/benchmark_results.json`.
+`benchmark publish` now only commits and pushes existing result checkout
+state, with `--no-push` as the local-only opt out. The old separate result
+command surface and flat view path should not be reintroduced.
 
-Next PR follow-up: replace the current first-pass relative competition rating
-projection with a more stable batch ranking structure over stored competition
-evidence. Prefer a deterministic Bradley-Terry/Elo-like fit from the pairwise
-competition table, with an explicit path toward sample/opponent counts,
-provisional status, and rating uncertainty. The current relative view should
-remain understood as a harness validation step, not the final competition
-ranking contract.
+Current follow-up: replace the current first-pass relative competition
+rating projection with a more stable batch ranking structure over stored
+competition evidence. Prefer a deterministic Bradley-Terry/Elo-like fit from
+the pairwise competition table, with an explicit path toward sample/opponent
+counts, provisional status, and rating uncertainty. The current relative view
+should remain understood as a harness validation step, not the final
+competition ranking contract.
 
 ## Completed Sprint: Source Layer Consolidation
 

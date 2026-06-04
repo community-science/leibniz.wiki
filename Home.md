@@ -113,42 +113,23 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Review and merge PR #266, which removes benchmark JSON manifests from
-   implementation and test authority, makes Digits and the Chess fixture expose
-   Python-owned manifests, and keeps durable evidence records on their existing
-   `benchmark_manifest` schema field.
-2. Add the validation evidence boundary without implementing MNIST. Define the
-   core typed records needed for a benchmark-owned validation source to produce
-   durable evidence: source identity, benchmark id, split/version, source
-   content digest or checksum, parser/adaptation identity, outcome mapping,
-   sample count, generated field type when present, optional state-space
-   measure annotations, scoring mechanic, and validation-result measurements.
-   Exercise the records with a small fixture validation source in tests, and do
-   not add a second artifact/export API or make validation affect Absolute or
-   Relative score frames.
-3. Implement MNIST as a Digits validation source. Add download/cache or fixture
-   loading, checksum verification, parsing, label mapping to `digit-*`
-   outcomes, typed tensor adaptation, accepted-mass scoring, and accuracy
-   diagnostics using the validation-source/result contract.
-4. Add validation view materialization and console presentation after validation
-   evidence exists. Validation should be a separate score frame from Absolute
-   and Relative unless a later PR explicitly defines a combined frontier frame.
-
-Migration backlog:
-
-- Retire core image-construction machinery once Digits no longer needs it as a
-  shared runtime dependency. Keep only truly cross-benchmark protocol concepts,
-  such as typed generated fields, state-space-measure requests, reproducibility
-  identifiers, sample ids, accepted events, scoring evidence, and resource
-  measurements.
-- Move any remaining benchmark-specific curriculum mechanics behind benchmark
-  generators. Runners should request state-space extent and sample shape, not
-  component, resolution, nuisance, variation, or field-generation mechanics.
-- Pressure-test future continuous-state benchmarks with the same interval
-  shape. A continuous state-space measure might be phase-space volume,
-  probability mass under a declared distribution, entropy, or another
-  benchmark-owned measure; the shared contract is a log2-scaled measure value
-  and interval, not discreteness.
+1. Retire core image-construction machinery that is only used by Digits. Move
+   Digits-specific field construction, affine acceptance, canvas-fit, and
+   preview helpers into `src/leibniz/benchmarks/digits/benchmark.py`, leaving
+   `src/leibniz/observation_generation.py` with only cross-benchmark sample
+   containers, state-space-measure requests, reproducibility identifiers,
+   generated-field transport, accepted-event/scoring plumbing, and resource
+   measurement concepts.
+2. Move remaining benchmark-specific curriculum mechanics behind benchmark
+   generators. Update runner/evaluation code so it requests only state-space
+   extent and sample shape from a generator; it must not request component,
+   resolution, nuisance, variation, field-generation, or Digits-specific
+   mechanics directly.
+3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+   state-space interval contract without depending on image fields. Use it to
+   prove the runner can request an interval and receive either samples in that
+   interval or an empty sample set, with the benchmark owning the meaning of
+   its state-space measure.
 
 Deferred but still relevant:
 

@@ -86,11 +86,11 @@ Constraints to preserve:
 
 Immediate next steps:
 
-- Move batch generation behind benchmark implementations: define the core
-  sample schema and generated-batch boundary consumed by training, evaluation,
-  and console preview paths; make Digits produce device-native batches from
-  `benchmark.py`; and remove Digits image-formation assumptions from core
-  sample generation paths.
+- Move sample generation behind benchmark implementations: define the core
+  sample schema and shape-aware generation boundary consumed by training,
+  evaluation, and console preview paths; make Digits produce device-native
+  scalar, vector, or tensor-shaped outputs from `benchmark.py`; and remove
+  Digits image-formation assumptions from core sample generation paths.
 - Generalize benchmark complexity/curriculum calculation with a small non-image
   benchmark pressure test so the next interface does not encode Digits canvas
   assumptions.
@@ -144,14 +144,15 @@ End state:
 
 Migration sequence:
 
-1. Tighten the batch-generation protocol boundary. Because benchmarks now own
+1. Tighten the sample-generation protocol boundary. Because benchmarks now own
    sample generation, `src/leibniz/` should stop carrying field-specific
    machinery whose only purpose is constructing image-like observations. Core
-   code should define the control-path schema for payload type, batch shape or
-   structure, outcomes, complexity metadata, reproducibility identity, and
-   evidence records. Benchmark implementations should expose a hot-path batch
-   generator that can return device-native payloads, labels, and compact
-   metadata without forcing per-sample Python objects through training.
+   code should define the control-path schema for payload type, requested
+   output shape or structure, outcomes, complexity metadata, reproducibility
+   identity, and evidence records. Benchmark implementations should expose a
+   hot-path sample generation operation that can return scalar, vectorized, or
+   tensor-shaped device-native payloads, labels, and compact metadata without
+   forcing per-sample Python objects through training.
 2. Retire core image-construction machinery once Digits no longer needs it as a
    shared runtime dependency. The likely removal surface includes genericized
    or benchmark-owned replacements for observation formation, component-mark
@@ -191,13 +192,14 @@ Migration sequence:
 
 Reasonable next PRs:
 
-- Batch schema and Digits ownership PR: define the core sample schema and
-  generated-batch contract consumed by training/evaluation/console; migrate
-  Digits generation to return device-native batches through its implementation;
-  move Digits image formation behind
-  `src/leibniz/benchmarks/digits/benchmark.py`; update runners and console
-  previews to consume the batch boundary; and add tests proving core sample
-  generation no longer reaches into Digits-specific formation details.
+- Sample shape and Digits ownership PR: define the core sample schema and
+  shape-aware generation contract consumed by training/evaluation/console;
+  migrate Digits generation to return device-native scalar, vector, or
+  tensor-shaped outputs through its implementation; move Digits image formation
+  behind `src/leibniz/benchmarks/digits/benchmark.py`; update runners and
+  console previews to consume the sample-generation boundary; and add tests
+  proving core sample generation no longer reaches into Digits-specific
+  formation details.
 - Complexity and non-image benchmark PR: define benchmark-independent
   complexity coordinates and curriculum/frontier hooks, then add a minimal
   fixture-backed Chess implementation to prove the API does not assume spatial
@@ -221,10 +223,11 @@ Design constraints for this migration:
 - Benchmark implementations own sample generation and domain adaptation. Core
   code should not know how to draw Digits images, parse MNIST pixels, or build
   Chess positions except through generic typed sample/evidence interfaces.
-- The hot path must be batch-first. Core may define schemas, evidence records,
-  and serialization funnels, but training and evaluation should be able to
-  consume implementation-produced device-native batches without materializing a
-  Python object per sample.
+- The hot path must be shape-aware and vectorization-friendly. Core may define
+  schemas, evidence records, and serialization funnels, but training and
+  evaluation should be able to request many samples at once and consume
+  implementation-produced device-native outputs without materializing a Python
+  object per sample.
 - Core benchmark APIs should focus on shared protocol information: outcome
   spaces, sample payload typing, complexity coordinates/classes, curriculum or
   evaluation gates, reproducibility metadata, resource measurements, and

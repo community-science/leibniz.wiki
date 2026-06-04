@@ -57,10 +57,14 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#266 establish implementation-owned benchmark
+Recent progress: PRs #258-#267 establish implementation-owned benchmark
 manifests, callable Digits and Chess generators, state-space-measure sample
 requests, non-image sample support, and Python-owned benchmark declarations
-without hand-authored benchmark JSON authority.
+without hand-authored benchmark JSON authority. PR #267 also moved
+Digits-specific image construction, affine acceptance, canvas-fit checks,
+preview generation, and tensor-batch construction behind the Digits benchmark
+implementation, leaving shared observation-generation code focused on
+cross-benchmark records and transport concepts.
 
 Target architecture:
 
@@ -114,34 +118,33 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Retire core image-construction machinery that is only used by Digits. Move
-   Digits-specific field construction, affine acceptance, canvas-fit, preview
-   sample selection, and console preview rendering hooks into
-   `src/leibniz/benchmarks/digits/benchmark.py`, leaving
-   `src/leibniz/observation_generation.py` with only cross-benchmark sample
-   containers, state-space-measure requests, reproducibility identifiers,
-   generated-field transport, accepted-event/scoring plumbing, and resource
-   measurement concepts. Preserve the intentional Digits preview visual
-   contract, including deterministic materialization resolution sampling, or
-   make any visual change explicit in the PR body and tests.
-2. Re-read `src/leibniz/benchmarks/digits/benchmark.py` after the move and
+1. Re-read `src/leibniz/benchmarks/digits/benchmark.py` after PR #267 and
    aggressively collapse internal transition structure. Remove redundant
    helper layers, aliases, wrappers, duplicated sample/formation records, and
    indirect control paths so the Digits `Generator.__call__` path is the
-   inspectable implementation, not a facade over migrated scaffolding.
-3. Move remaining benchmark-specific curriculum mechanics behind benchmark
+   inspectable implementation, not a facade over migrated scaffolding. The
+   pass should keep the benchmark-facing surface elegant and should not expose
+   temporary migration helpers as durable API.
+2. Move remaining benchmark-specific curriculum mechanics behind benchmark
    generators. Update runner/evaluation code so it requests a
    benchmark-declared state-space measure plus a log2-scaled interval and
    sample shape from a generator; the runner must not request component,
    resolution, nuisance, variation, field-generation, latent-state count, or
    Digits-specific mechanics directly.
-4. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
    assumptions from runner, result materialization, and console code. The PR
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
+4. Rename or split `src/leibniz/observation_generation.py` only after the
+   generic sample/curriculum boundary is clearer. The current name is now
+   broader than the remaining contents, but a rename should follow the stable
+   concepts that emerge from the generator cleanup rather than introduce churn
+   during the Digits migration. Likely destinations are small modules for
+   sample sets, state-space requests, scoring/evaluation events, and resource
+   measurement records.
 
 Deferred but still relevant:
 

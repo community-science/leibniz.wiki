@@ -74,6 +74,10 @@ Current status:
   manifests through `load_benchmark_implementation(...).benchmark_manifest`;
   `benchmark.py` is the primary benchmark-root signal, and `manifest.json`
   remains only the transitional declaration-backed signal.
+- PR #261 added shared benchmark-root discovery in
+  `leibniz.benchmark_implementations.discover_benchmark_roots` and moved CLI
+  benchmark train/evaluate selection to implementation-owned manifests. CLI
+  selection no longer reads packaged `manifest.json` as runtime authority.
 
 Durable constraints from recent accepted work:
 
@@ -99,10 +103,11 @@ Durable constraints from recent accepted work:
 
 Immediate next steps:
 
-- Finish implementation-backed benchmark discovery. Review remaining
-  production reads of packaged benchmark JSON and move runtime authority to
-  benchmark implementations. Keep artifact indexing and declaration
-  cross-checks only where they are explicitly about exported protocol files.
+- Finish auditing implementation-backed discovery. Review remaining packaged
+  benchmark JSON reads in console data and protocol authority code, and move
+  runtime authority to benchmark implementations where those paths consume
+  benchmark behavior. Keep artifact indexing and declaration cross-checks only
+  where they are explicitly about exported protocol files.
 - Move benchmark-owned runtime decisions out of generic runner and result code
   when the decision can be expressed as a method or record produced by
   `BenchmarkImplementation`. Generic layers should orchestrate and validate;
@@ -158,15 +163,16 @@ End state:
 
 Migration sequence:
 
-1. Completed in PRs #258-#260: establish the implementation interface, move
+1. Completed in PRs #258-#261: establish the implementation interface, move
    Digits declaration construction into `benchmark.py`, route observation
-   generation through the loader, and make local result materialization use
+   generation through the loader, add shared benchmark-root discovery, and make
+   local result materialization and CLI benchmark selection use
    implementation-owned benchmark manifests.
 2. Continue replacing file-system benchmark discovery that treats `manifest`
-   documents as runtime authority. CLI benchmark selection, console data, and
-   protocol authority scans should ask benchmark implementations for
-   manifest/reference records where they consume benchmark behavior, while
-   exported artifact indexes may still inspect JSON files as artifacts.
+   documents as runtime authority. Console data and protocol authority scans
+   should ask benchmark implementations for manifest/reference records where
+   they consume benchmark behavior, while exported artifact indexes may still
+   inspect JSON files as artifacts.
 3. Tighten the sample-generation protocol boundary. Because benchmarks now own
    sample generation, `src/leibniz/` should stop carrying field-specific
    machinery whose only purpose is constructing image-like observations. Core
@@ -215,8 +221,9 @@ Migration sequence:
 Reasonable next PRs:
 
 - Discovery PR: replace remaining production manifest-file benchmark discovery
-  in CLI, console data, and protocol authority paths with benchmark
-  implementation discovery, without weakening exported artifact indexing.
+  in console data and protocol authority paths with benchmark implementation
+  discovery, without weakening exported artifact indexing or declaration
+  cross-checks.
 - Sample payload boundary PR: define the core typed sample payload protocol and
   migrate Digits generation to return that protocol object explicitly. This PR
   should identify which current image-construction modules can become

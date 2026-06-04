@@ -57,9 +57,37 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#263 establish implementation-owned benchmark
-manifests and make Digits generation a first-class callable surface returning
-one generated sample-set schema.
+Recent progress: PRs #258-#264 establish implementation-owned benchmark
+manifests, make Digits generation callable, add state-space-measure sample
+requests, and collapse Digits generation/formation to scalar component samples.
+
+Target architecture:
+
+- `src/leibniz/` owns typed benchmark implementation interfaces, validation
+  source/result record types, durable evidence validation, and generic
+  evaluator/materializer machinery.
+- Each benchmark root is an executable benchmark package. Its `benchmark.py`
+  file is the source of truth for the benchmark manifest and for composing
+  stand-alone surfaces: data generators, outcome spaces, evaluation curricula,
+  external validation sources, data loading, parsing, adaptation, and
+  benchmark-owned scoring hooks.
+- Synthetic sources such as Digits require a reusable data generator that can
+  stand alone for scientific use, not only as a benchmark harness dependency.
+  That generator is a provisional scientific model of the underlying domain:
+  as digit structure, stroke formation, nuisance variation, or real-world
+  mismatch become clearer, the generator should be refinable as science rather
+  than benchmark-harness plumbing.
+- Real-world validation sources such as MNIST require benchmark-owned Python
+  code for download, integrity checking, parsing, label mapping, tensor
+  adaptation, and potentially multi-source validation scoring.
+- JSON documents for benchmark manifests, materialization declarations,
+  observation formation, and validation source declarations are artifacts only
+  when they are outputs of calculations or derivations from those calculations.
+  They are not hand-authored authority and should not get a parallel export API
+  before the calculating code needs one.
+- Durable result evidence remains plain protocol records. Python code produces
+  and validates evidence; accepted evidence must not depend on importing a
+  private local benchmark implementation to be inspected later.
 
 Constraints to preserve:
 
@@ -83,26 +111,49 @@ Constraints to preserve:
   reintroduce the old proposal/publication/federation path or the flat result
   view path.
 
-Immediate next steps:
+Immediate PR sequence:
 
-- Replace benchmark-runner-owned Digits curriculum parameters with a generated
-  sample request for a benchmark-declared state-space measure interval. For
-  Digits, the first measure should be the size of the latent state set, so the
-  runner can ask for samples with state-space measure between `M` and `N`, with
-  `M == N` allowed. The generator should choose the internal component,
-  resolution, nuisance, and field-generation details needed to satisfy that
-  request.
-- Collapse any remaining public generator contract that exists only to serve
-  Digits internals. Core should need a request shape, seed, optional field
-  inclusion, and a target state-space measure interval; benchmark-specific
-  details should stay inside the generator implementation unless they are
-  durable evidence fields on the returned sample set.
-- After the state-space-measure request contract works for Digits, add a small
-  non-image pressure test so the interface does not encode canvas, affine
-  variation, or rendered-component assumptions.
-- Add validation-source calculation and validation-result evidence after the
-  runtime benchmark boundary can express generated samples and complexity
-  without benchmark-specific core code.
+1. Add a fixture-backed Chess generator that uses the existing
+   `StateSpaceMeasureRequest` contract. The generator should live with the
+   Chess fixture benchmark, expose one callable generation surface, use a log2
+   valid-move-count state-space measure, honor requested shape/seed/field
+   inclusion where applicable, return an empty sample set for unexpressible
+   intervals, and prove through runner or generator tests that core code does
+   not assume canvas fields, rendered components, affine variation, or Digits
+   outcomes.
+2. Add core validation-source and validation-result evidence interfaces.
+   Define typed records for validation source identity, benchmark id, outcome
+   mapping, split/version, checksum or content digest, license/citation
+   metadata when available, parser/adaptation identity, sample count, generated
+   field type, optional state-space measure annotations, and scoring mechanic.
+   Do not implement MNIST in this PR.
+3. Implement MNIST as a Digits validation source. Add download/cache or fixture
+   loading, checksum verification, parsing, label mapping to `digit-*`
+   outcomes, typed tensor adaptation, accepted-mass scoring, and accuracy
+   diagnostics using the validation-source/result contract.
+4. Add validation view materialization and console presentation after validation
+   evidence exists. Validation should be a separate score frame from Absolute
+   and Relative unless a later PR explicitly defines a combined frontier frame.
+5. Remove hand-authored benchmark JSON manifest loading from core evaluation
+   paths once benchmark implementations are authoritative. Keep JSON export
+   commands only where useful for protocol inspection, publication, or
+   backwards comparison during the unstable pre-release period.
+
+Migration backlog:
+
+- Retire core image-construction machinery once Digits no longer needs it as a
+  shared runtime dependency. Keep only truly cross-benchmark protocol concepts,
+  such as typed generated fields, state-space-measure requests, reproducibility
+  identifiers, sample ids, accepted events, scoring evidence, and resource
+  measurements.
+- Move any remaining benchmark-specific curriculum mechanics behind benchmark
+  generators. Runners should request state-space extent and sample shape, not
+  component, resolution, nuisance, variation, or field-generation mechanics.
+- Pressure-test future continuous-state benchmarks with the same interval
+  shape. A continuous state-space measure might be phase-space volume,
+  probability mass under a declared distribution, entropy, or another
+  benchmark-owned measure; the shared contract is a log2-scaled measure value
+  and interval, not discreteness.
 
 Deferred but still relevant:
 
@@ -120,122 +171,7 @@ Deferred but still relevant:
   evidence formats stabilize, but do not add caches or compatibility layers
   that allow unmeasured accepted evidence onto plots.
 
-## Benchmark Implementation Migration Plan
-
-The migration target is an implementation-owned benchmark architecture made of
-first-class scientific surfaces. Real-world validation sources such as MNIST
-require benchmark-owned Python code for download, integrity checking, parsing,
-label mapping, tensor adaptation, and potentially multi-source validation
-scoring. Synthetic sources such as Digits require a reusable data generator that
-can stand alone for scientific use, not only as a benchmark harness dependency.
-That generator is a provisional scientific model of the underlying data domain:
-as we learn more about digit structure, stroke formation, nuisance variation, or
-real-world mismatch, the generator should be refinable without treating those
-refinements as benchmark-harness plumbing.
-`src/leibniz/` should therefore define the class/protocol interfaces that each
-benchmark surface must satisfy, while each benchmark package provides a
-`benchmark.py` implementation as its authoritative composition point.
-
-End state:
-
-- `src/leibniz/` owns typed benchmark implementation interfaces, validation
-  source/result record types, durable evidence validation, and generic
-  evaluator/materializer machinery.
-- Each benchmark root is an executable benchmark package. Its `benchmark.py`
-  file is the source of truth for the benchmark manifest and for composing
-  stand-alone surfaces: data generators, outcome spaces, evaluation curricula,
-  external validation sources, data loading, parsing, adaptation, and
-  benchmark-owned scoring hooks.
-- JSON documents for benchmark manifests, materialization declarations,
-  observation formation, and validation source declarations are artifacts only
-  when they are outputs of calculations or derivations from those calculations.
-  They are not hand-authored authority and should not get a parallel export API
-  before the calculating code needs one.
-- Durable result evidence remains plain protocol records. Python code produces
-  and validates evidence; accepted evidence must not depend on importing a
-  private local benchmark implementation to be inspected later.
-
-Migration sequence:
-
-1. Make state-space measure intervals the runner/generator contract. The
-   benchmark runner should request generated samples by benchmark-declared
-   state-space measure, lower/upper bound, requested output shape, seed, and
-   optional field inclusion. For Digits, a request such as
-   `state_measure="latent_state_set_size", min_value=M, max_value=N` asks the
-   generator for samples whose latent state-set size falls in that interval,
-   with `M == N` meaning an exact rung. Continuous-state benchmarks should use
-   the same interval shape with a domain-specific state-space measure such as
-   phase-space volume, probability mass under a declared distribution,
-   resolution, entropy, or another benchmark-owned measure.
-2. Move Digits curriculum mechanics behind the Digits generator. Component
-   count, canvas resolution, nuisance extent, variation sampling,
-   discriminability checks, and tensor/field construction are implementation
-   details unless they are needed as returned sample facts or durable evidence.
-   The runner should stop passing Digits-specific resolution assignments or
-   variation extents as curriculum controls.
-3. Keep the core generator contract minimal. Core should define the generated
-   sample-set schema, reproducibility inputs, output shape request, optional
-   field inclusion, and benchmark-declared state-space measure interval. Any
-   additional method or record must be justified by the runner contract or by
-   durable evidence.
-4. Pressure-test the contract with a non-image benchmark. Chess is the next
-   benchmark candidate because it should fit the same state-space-measure
-   request using a discrete measure such as valid move count, without canvas,
-   affine nuisance transforms, or rendered components.
-5. Retire core image-construction machinery once Digits no longer needs it as a
-   shared runtime dependency. Keep only truly cross-benchmark protocol
-   concepts, such as typed generated fields, state-space-measure requests,
-   reproducibility identifiers, sample ids, accepted events, scoring evidence,
-   and resource measurements.
-6. Define external validation source interfaces. A benchmark implementation
-   should be able to declare validation sources such as MNIST and return
-   core-defined validation datasets/samples after download or local fixture
-   loading. Source records should include source id, benchmark id, outcome
-   mapping, split/version, checksum or content digest, license/citation
-   metadata when available, parser/adaptation identity, sample count, generated
-   field type, complexity annotations when applicable, and scoring mechanic.
-7. Add validation result evidence independent of Absolute and Relative benchmark
-   scores. The first implementation can evaluate a checkpoint on MNIST and
-   record accepted-mass and accuracy diagnostics, but the design should allow a
-   validation suite score to be generated from a weighted or otherwise declared
-   aggregate over multiple validation sources.
-8. Add validation view materialization and console presentation after the
-   durable evidence contract is clear. Validation should be a separate score
-   frame from Absolute and Relative unless a later PR explicitly defines a
-   combined frontier frame.
-9. Once benchmark implementations are authoritative, remove hand-authored
-   benchmark JSON manifest loading from core evaluation paths. Keep JSON export
-   commands only where useful for protocol inspection, publication, or backwards
-   comparison during the unstable pre-release period.
-
-Reasonable next PRs:
-
-- State-space-measure request PR: add a small core request object or protocol
-  fields for state-space measure id, lower bound, upper bound, requested shape,
-  seed, and `include_fields`; make Digits use latent state-set size as its
-  first measure; migrate benchmark runner curriculum generation to call the
-  Digits generator with that request instead of passing resolution assignment,
-  component count, or variation extent as runner-owned curriculum controls; and
-  assert that returned samples report state-space measure values inside the
-  requested interval.
-- Generator-internal Digits curriculum PR: move remaining Digits resolution,
-  nuisance, discriminability, and state-count selection logic behind
-  `Generator.__call__`, deleting any runner-facing helper that only exists to
-  compute Digits-specific curriculum rungs.
-- Non-image pressure PR: add a minimal fixture-backed Chess generator using the
-  same state-space-measure request contract, proving the runner does not assume
-  spatial tensors, rendered components, or affine variation. Use a discrete
-  Chess measure such as number of possible valid moves from the generated
-  position.
-- Validation evidence PR: add `ValidationSource`, validation datasets/samples,
-  validation result bundles, and console/result materialization for validation
-  as a score frame separate from Absolute and Relative.
-- MNIST validation PR: implement MNIST as a Digits validation source with
-  download/cache, checksum verification, parsing, label mapping to `digit-*`
-  outcomes, typed tensor adaptation, accepted-mass scoring, and accuracy
-  diagnostics.
-
-Design constraints for this migration:
+Design constraints for the active migration:
 
 - The user-facing benchmark implementation protocol must be extremely clean,
   elegant, and intuitive. `benchmark.py` is the part of the codebase benchmark

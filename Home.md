@@ -86,11 +86,12 @@ Constraints to preserve:
 
 Immediate next steps:
 
-- Move sample generation behind benchmark implementations: define the core
-  sample schema and shape-aware generation boundary consumed by training,
-  evaluation, and console preview paths; make Digits produce device-native
-  scalar, vector, or tensor-shaped outputs from `benchmark.py`; and remove
-  Digits image-formation assumptions from core sample generation paths.
+- Make the Digits data generator a first-class benchmark-definition surface:
+  define the core sample schema and shape-aware generation boundary that can be
+  used directly for scientific work and also consumed by training, evaluation,
+  and console preview paths; make Digits produce device-native scalar, vector,
+  or tensor-shaped outputs through that surface; and remove Digits
+  image-formation assumptions from core sample generation paths.
 - Generalize benchmark complexity/curriculum calculation with a small non-image
   benchmark pressure test so the next interface does not encode Digits canvas
   assumptions.
@@ -116,13 +117,19 @@ Deferred but still relevant:
 
 ## Benchmark Implementation Migration Plan
 
-The migration target is an implementation-owned benchmark architecture.
-Real-world validation sources such as MNIST require benchmark-owned Python code
-for download, integrity checking, parsing, label mapping, tensor adaptation, and
-potentially multi-source validation scoring. `src/leibniz/` should therefore
-define the class/protocol interfaces that each benchmark implementation must
-satisfy, while each benchmark package provides a `benchmark.py` implementation
-as its authoritative definition.
+The migration target is an implementation-owned benchmark architecture made of
+first-class scientific surfaces. Real-world validation sources such as MNIST
+require benchmark-owned Python code for download, integrity checking, parsing,
+label mapping, tensor adaptation, and potentially multi-source validation
+scoring. Synthetic sources such as Digits require a reusable data generator that
+can stand alone for scientific use, not only as a benchmark harness dependency.
+That generator is a provisional scientific model of the underlying data domain:
+as we learn more about digit structure, stroke formation, nuisance variation, or
+real-world mismatch, the generator should be refinable without treating those
+refinements as benchmark-harness plumbing.
+`src/leibniz/` should therefore define the class/protocol interfaces that each
+benchmark surface must satisfy, while each benchmark package provides a
+`benchmark.py` implementation as its authoritative composition point.
 
 End state:
 
@@ -130,9 +137,10 @@ End state:
   source/result record types, durable evidence validation, and generic
   evaluator/materializer machinery.
 - Each benchmark root is an executable benchmark package. Its `benchmark.py`
-  file is the source of truth for the benchmark manifest, outcome space,
-  observation generation, evaluation curriculum, external validation sources,
-  data loading, parsing, adaptation, and benchmark-owned scoring hooks.
+  file is the source of truth for the benchmark manifest and for composing
+  stand-alone surfaces: data generators, outcome spaces, evaluation curricula,
+  external validation sources, data loading, parsing, adaptation, and
+  benchmark-owned scoring hooks.
 - JSON documents for benchmark manifests, materialization declarations,
   observation formation, and validation source declarations are artifacts only
   when they are outputs of calculations or derivations from those calculations.
@@ -144,13 +152,14 @@ End state:
 
 Migration sequence:
 
-1. Tighten the sample-generation protocol boundary. Because benchmarks now own
-   sample generation, `src/leibniz/` should stop carrying field-specific
-   machinery whose only purpose is constructing image-like observations. Core
-   code should define the control-path schema for payload type, requested
-   output shape or structure, outcomes, complexity metadata, reproducibility
-   identity, and evidence records. Benchmark implementations should expose a
-   hot-path sample generation operation that can return scalar, vectorized, or
+1. Tighten the data-generator protocol boundary. Because benchmark definitions
+   are composed from stand-alone surfaces, `src/leibniz/` should stop carrying
+   field-specific machinery whose only purpose is constructing image-like
+   observations. Core code should define the control-path schema for payload
+   type, requested output shape or structure, outcomes, complexity metadata,
+   reproducibility identity, and evidence records. The Digits data generator
+   should expose a hot-path sample generation operation that can be used
+   directly or by benchmark runners, returning scalar, vectorized, or
    tensor-shaped device-native payloads, labels, and compact metadata without
    forcing per-sample Python objects through training.
 2. Retire core image-construction machinery once Digits no longer needs it as a
@@ -192,14 +201,12 @@ Migration sequence:
 
 Reasonable next PRs:
 
-- Sample shape and Digits ownership PR: define the core sample schema and
-  shape-aware generation contract consumed by training/evaluation/console;
-  migrate Digits generation to return device-native scalar, vector, or
-  tensor-shaped outputs through its implementation; move Digits image formation
-  behind `src/leibniz/benchmarks/digits/benchmark.py`; update runners and
-  console previews to consume the sample-generation boundary; and add tests
-  proving core sample generation no longer reaches into Digits-specific
-  formation details.
+- First-class Digits generator PR: define the core sample schema and
+  shape-aware generation contract for reusable data generators; migrate Digits
+  generation to a first-class surface that returns device-native scalar, vector,
+  or tensor-shaped outputs; have training, evaluation, and console previews
+  consume that generator surface; and add tests proving core sample generation
+  no longer reaches into Digits-specific formation details.
 - Complexity and non-image benchmark PR: define benchmark-independent
   complexity coordinates and curriculum/frontier hooks, then add a minimal
   fixture-backed Chess implementation to prove the API does not assume spatial
@@ -220,9 +227,17 @@ Design constraints for this migration:
   small, explicit, unsurprising, and straightforward to implement. Avoid clever
   registration magic, sprawling inheritance hierarchies, implicit global state,
   or boilerplate-heavy patterns that obscure what a benchmark does.
-- Benchmark implementations own sample generation and domain adaptation. Core
-  code should not know how to draw Digits images, parse MNIST pixels, or build
-  Chess positions except through generic typed sample/evidence interfaces.
+- Every major surface in a benchmark definition should be meaningful on its
+  own. A data generator, validation source, curriculum, or scoring surface
+  should be something a user can inspect and use directly for scientific work,
+  not only through the benchmark train/evaluate harness.
+- Data generators are provisional scientific models of their domains. Their
+  interfaces should support the science loop of inspecting generated structure,
+  comparing it with observed reality, refining the generator, and then using
+  the refined generator in benchmark or non-benchmark workflows.
+- Benchmark surfaces own sample generation and domain adaptation. Core code
+  should not know how to draw Digits images, parse MNIST pixels, or build Chess
+  positions except through generic typed sample/evidence interfaces.
 - The hot path must be shape-aware and vectorization-friendly. Core may define
   schemas, evidence records, and serialization funnels, but training and
   evaluation should be able to request many samples at once and consume

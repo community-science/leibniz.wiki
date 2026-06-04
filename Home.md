@@ -57,9 +57,9 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#264 establish implementation-owned benchmark
-manifests, make Digits generation callable, add state-space-measure sample
-requests, and collapse Digits generation/formation to scalar component samples.
+Recent progress: PRs #258-#265 establish implementation-owned benchmark
+manifests, callable Digits and Chess generators, state-space-measure sample
+requests, and non-image sample support.
 
 Target architecture:
 
@@ -113,28 +113,23 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Add a fixture-backed Chess generator that uses the existing
-   `StateSpaceMeasureRequest` contract. The generator should live with the
-   Chess fixture benchmark, expose one callable generation surface, use a log2
-   valid-move-count state-space measure, honor requested shape/seed/field
-   inclusion where applicable, return an empty sample set for unexpressible
-   intervals, and prove through runner or generator tests that core code does
-   not assume canvas fields, rendered components, affine variation, or Digits
-   outcomes.
-2. Add core validation-source and validation-result evidence interfaces.
-   Define typed records for validation source identity, benchmark id, outcome
-   mapping, split/version, checksum or content digest, license/citation
-   metadata when available, parser/adaptation identity, sample count, generated
-   field type, optional state-space measure annotations, and scoring mechanic.
-   Do not implement MNIST in this PR.
-3. Implement MNIST as a Digits validation source. Add download/cache or fixture
+1. Add the validation evidence boundary without implementing MNIST. Define the
+   core typed records needed for a benchmark-owned validation source to produce
+   durable evidence: source identity, benchmark id, split/version, source
+   content digest or checksum, parser/adaptation identity, outcome mapping,
+   sample count, generated field type when present, optional state-space
+   measure annotations, scoring mechanic, and validation-result measurements.
+   Exercise the records with a small fixture validation source in tests, and do
+   not add a second artifact/export API or make validation affect Absolute or
+   Relative score frames.
+2. Implement MNIST as a Digits validation source. Add download/cache or fixture
    loading, checksum verification, parsing, label mapping to `digit-*`
    outcomes, typed tensor adaptation, accepted-mass scoring, and accuracy
    diagnostics using the validation-source/result contract.
-4. Add validation view materialization and console presentation after validation
+3. Add validation view materialization and console presentation after validation
    evidence exists. Validation should be a separate score frame from Absolute
    and Relative unless a later PR explicitly defines a combined frontier frame.
-5. Remove hand-authored benchmark JSON manifest loading from core evaluation
+4. Remove hand-authored benchmark JSON manifest loading from core evaluation
    paths once benchmark implementations are authoritative. Keep JSON export
    commands only where useful for protocol inspection, publication, or
    backwards comparison during the unstable pre-release period.

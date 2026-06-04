@@ -204,6 +204,12 @@ available. The benchmark performance plot renders true frontier points above
 overlapping non-frontier measurements, and the table below the plot lists only
 the active frontier for the selected cost and score axes.
 
+A follow-up PR should improve the training-process estimate of benchmark score.
+The current estimate is a validation-loss proxy and can materially overstate
+the later accepted Absolute Score; it should either be calibrated against the
+benchmark scoring recipe or kept out of score-frame presentation until measured
+under the evaluation contract.
+
 ## Completed Sprint: Source Layer Consolidation
 
 An audit of `src/leibniz/` identified four categories of accretion addressed

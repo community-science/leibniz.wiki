@@ -51,249 +51,92 @@ Keep operational state out of the source contract:
 
 ## Active Work
 
-There is no active LOC-reduction or code-quality-ratchet sprint. PR #227
-removed the code-quality ratchet artifacts from the repository after the
-target-first contract-collapse sprint and source-line ratchet experiment ended.
-Do not use line-count targets, hand-authored inventories, or generated
-traceability reports as review gates.
+The active sprint is the Python benchmark implementation migration. The
+direction is to stop treating hand-authored benchmark JSON as runtime authority:
+benchmark roots should expose a small `benchmark.py` implementation, while JSON
+documents remain exported protocol artifacts, evidence payloads, or
+cross-checks during the unstable pre-release period.
 
-PRs #228 and #229 established the current Digits observation semantics.
-Resolution analysis and affine variation are benchmark-manifest owned: Digits
-declares the discriminability floor, sampled canvas behavior, and upright
-affine envelope in benchmark artifacts, while the core formation and sampling
-machinery stays field-agnostic. Do not reintroduce trainer-specific resolution
-rules, fixed-shape compatibility shortcuts, or digits-only source logic in core
-protocol layers.
+Current status:
 
-PR #232 returned Digits to single-label finite-outcome scoring. A Digits
-submission now predicts a probability distribution over the digit identity for
-each generated observation. Published evidence must contain enough sampled
-measurements, accepted events, probability measures, protocol metadata, model
-inspection, and sampled-competence aggregates for an external reader to
-reconstruct the score without relying on the local console.
+- PR #258 introduced `BenchmarkImplementation`, the benchmark implementation
+  loader, the transitional declaration-backed implementation, and the
+  `benchmark.py` entry point. `load_observation_generator(benchmark_root)` now
+  loads through this boundary.
+- PR #259 moved Digits' benchmark manifest, latent-factor declaration,
+  materialization declaration, observation-formation declaration, and
+  observation generator into Python-owned construction in
+  `src/leibniz/benchmarks/digits/benchmark.py`. The checked JSON declarations
+  are exported artifacts cross-checked against Python, not the runtime source
+  of truth.
+- PR #260 moved local result materialization onto the implementation boundary
+  for packaged benchmark identity. Result views now discover packaged benchmark
+  manifests through `load_benchmark_implementation(...).benchmark_manifest`;
+  `benchmark.py` is the primary benchmark-root signal, and `manifest.json`
+  remains only the transitional declaration-backed signal.
 
-PR #233 requires benchmark-run architectures to declare a non-fixed
-variable-shape scale contract before accepting generated observations. Fixed
-`input_shape` manifests and adaptive-pooling-first architectures are no longer
-accepted by implication; the manifest must explicitly state which tensor axes
-scale and the positive integer domain they support. The existing
-`positive-variable-shape-envelope` schema literal remains the record format,
-but benchmark policy should be described as variable-shape scale support.
+Durable constraints from recent accepted work:
 
-PR #234 aligned benchmark console model selection. The performance plot,
-leaderboard table, and model inspector now share one benchmark-scoped selected
-model key; changing cost-axis views must preserve that selection, and selecting
-a measured model in the performance view drives the inspector. Do not
-reintroduce a separate model selector rail inside the model inspector.
+- No active LOC-reduction or code-quality-ratchet sprint exists. PR #227
+  removed those artifacts; do not use line-count targets, hand-authored
+  inventories, or generated traceability reports as review gates.
+- Digits observation semantics, affine variation, discriminability analysis,
+  variable-shape scale support, and single-label finite-outcome scoring are
+  benchmark-owned contracts. Do not reintroduce trainer-specific resolution
+  rules, fixed-shape compatibility shortcuts, or digits-only source logic in
+  core protocol layers.
+- Accepted benchmark evidence lives in evaluation and competition bundles.
+  Leaderboards, frontiers, and console plots are derived views. Training
+  records and checkpoints are local workflow inputs, and tentative training
+  estimates must not be confused with accepted benchmark evidence.
+- Relative score is derived from accepted pairwise competition evidence using
+  deterministic Bradley-Terry fitting. Inference compute is measured evidence,
+  not reconstructed from legacy batches.
+- The local benchmark command surface is `leibniz benchmark train`,
+  `leibniz benchmark evaluate`, and `leibniz benchmark publish`. Do not
+  reintroduce the old proposal/publication/federation path or the flat result
+  view path.
 
-PR #235 grouped benchmark cost-axis views into Model, Inference, and Training
-sections. Parameters and storage are separate model costs; inference compute is
-a per-sample model cost; training compute is aggregate run compute accumulated
-from the model operation trace during training. Do not reintroduce downstream
-`steps * batch * inference` training-compute estimates or FLOPs-specific naming.
+Immediate next steps:
 
-PR #236 expanded the public model-builder operator surface around canonical
-general operators. `local-affine` is the general learned local-window operator,
-with `convolution` only a narrow syntax alias for the matching specialization.
-`fixed-support-affine` projects variable spatial inputs to fixed `O x N x M`
-support so fixed-shape convnets can run on Digits' random canvas sizes without
-field-specific preprocessing. `rank-collapse`/`flatten`,
-`affine-readout`/`dense`, and `local-aggregation`/`adaptive-pooling` should
-continue to follow the same rule: sugar aliases are mechanically derived from
-the canonical semantic descriptor and must not drift into separate semantics.
+- Finish implementation-backed benchmark discovery. Review remaining
+  production reads of packaged benchmark JSON and move runtime authority to
+  benchmark implementations. Keep artifact indexing and declaration
+  cross-checks only where they are explicitly about exported protocol files.
+- Move benchmark-owned runtime decisions out of generic runner and result code
+  when the decision can be expressed as a method or record produced by
+  `BenchmarkImplementation`. Generic layers should orchestrate and validate;
+  benchmark packages should own domain policy.
+- Tighten the sample payload boundary so core benchmark APIs do not assume
+  image-like observations. Define the generic payload, outcome, complexity,
+  curriculum, and evidence contracts that Digits and non-image benchmarks can
+  both satisfy.
 
-PR #237 replaced memory-budget rungs with a competence-gated evaluation
-curriculum over internal distinguishable-state complexity. Evaluation remains a
-strict complexity-sorted sweep: Digits score integrates competence over the
-state complexity exposed by canvas size and nuisance extent, with canvas height
-and width growing independently on the benchmark materialization lattice. Keep
-the evaluation curriculum as the benchmark-facing contract, not a training
-recipe.
+Deferred but still relevant:
 
-Local benchmark training remains a diagnostic/reference workflow, not the
-benchmark contract. The default local runner now uses a separate structured
-training curriculum that copies the competence gate mechanics while preserving
-one global step counter, replaying earlier unlocked rungs, and checking only
-the current frontier for gate decisions. Digits training warms nuisance extent
-from canonical observations to full nuisance at the base canvas, then keeps
-nuisance at `1.0` permanently while expanding canvas size. Do not reintroduce
-memory-budget rungs, step-indexed curriculum growth, validation-loss target
-options, or nuisance resets on canvas expansion.
-
-PR #245 tightened protocol and console cleanup boundaries. Digest string parsing
-now goes through `ContentDigest.from_string`, console data transport explicitly
-parses the artifact index/details that Python emits, benchmark result views
-reject unknown top-level fields generically, and artifact discovery no longer
-swallows unexpected loader failures. Continue avoiding compatibility shims or
-old-name sentinel tests for removed interfaces; prefer current generic
-contracts such as unknown-field rejection.
-
-PR #246 made the console dev-server result watcher resilient to local
-`results/` replacement. Result roots still define the `--result-root` data
-contract, while watcher paths include stable parent directories and re-add
-recreated result roots so ignored local result checkouts can be deleted,
-cloned, or rebuilt without restarting the console. Keep materialized
-`results/views/` writes filtered to avoid refresh loops.
-
-PR #247 clarified the benchmark model workbench provenance view. The final
-flow item is now Provenance, and its count is derived from the same
-architecture, manifest/package, benchmark, measurement, model-artifact, and
-training-provenance references rendered in the detail panel. Do not describe
-local reference-training runs as missing artifacts merely because they have no
-exported model artifact files.
-
-PR #250 added the benchmark Relative score view as a peer to Absolute score.
-Relative evidence is generated by explicit pairwise benchmark competitions
-between evaluated checkpoint artifacts; training estimates remain tentative
-plot points only, while leaderboards and frontiers are composed from accepted
-evaluation records. The console model inspector is again the single place for
-candidate model/training detail, and accepted evaluation records replace
-matching in-training estimates in the performance plot.
-
-PR #252 made benchmark evaluation bundles the result contract and removed the
-old publication/proposal/federation path. `benchmark evaluate` now consumes a
-valid checkpoint artifact sidecar rather than a training summary, and accepted
-Absolute results are self-contained benchmark evaluation bundles under
-`results/evaluations/`. Relative evidence is a peer benchmark competition
-bundle under `results/evaluations/<benchmark>/competitions/`, generated from two
-accepted evaluation bundles and their checkpoint artifacts. Training records and
-checkpoint artifacts remain local workflow inputs, but benchmark result views
-must be reconstructed from accepted evaluation and competition bundles plus
-tentative in-training estimates.
-
-PR #253 consolidated the local benchmark workflow under
-`leibniz benchmark`. `benchmark train` auto-discovers pending architecture
-manifests from `results/training/<benchmark>/pending/`, runs the selected
-packaged benchmarks by default, skips deterministic completed training runs,
-and moves completed queue entries to the sibling `completed/` directory.
-`benchmark evaluate` now owns both Absolute and Relative evidence generation:
-it discovers completed training-run checkpoint sidecars when no explicit
-checkpoint is supplied, ignores pending architecture manifests and in-progress
-training records, writes accepted Absolute evaluation bundles, completes
-missing pairwise Relative competition bundles, and refreshes benchmark-scoped
-views under `results/views/<benchmark>/benchmark_results.json`.
-`benchmark publish` now only commits and pushes existing result checkout
-state, with `--no-push` as the local-only opt out. The old separate result
-command surface and flat view path should not be reintroduced.
-
-PR #254 replaced the first-pass Relative score projection with a deterministic
-batch Bradley-Terry fit over stored pairwise competition evidence. Relative
-ratings are now derived from accepted competition bundles, aggregate reversed
-pairs deterministically, expose evidence counts, provisional status, and
-approximate uncertainty, and drive confidence-gated frontier completion:
-`benchmark evaluate` should keep scheduling competitions until every Relative
-frontier point is confidently frontier relative to its nearest competitors.
-Evaluation sample count is part of the recipe, not a user-facing option.
-
-PR #254 also tightened benchmark result materialization and console axes.
-Result records store repository-relative paths, model cost is presented as
-Model Size in bytes, parameter-count fields are removed from materialized
-benchmark views, inference compute is the measured maximum FLOPs over actual
-evaluation batches, and the three horizontal selectors are Model Size,
-Inference Compute, and Training Compute. Cost axes use base-10 log ticks with
-a default maximum of `10^10` that expands to fit measurements. Vertical
-selectors are Absolute Score and Relative Score; Relative Score defaults to
-`[0, 2000]` and expands with headroom when observed ratings exceed that range.
-
-PR #255 stabilized local benchmark queue processing and frontier presentation.
-Discovered pending training manifests are claimed before run planning by moving
-them to `completed/`, so durable training summaries do not point back into the
-transient pending queue. Tentative training estimates remain diagnostics, while
-accepted evaluation records replace matching tentative plot points once
-available. The benchmark performance plot renders true frontier points above
-overlapping non-frontier measurements, and the table below the plot lists only
-the active frontier for the selected cost and score axes.
-
-PR #256 reduced the fixed CPU cost of no-op Relative evaluation and benchmark
-view materialization. Relative scheduling now builds a compact index of
-accepted competition summaries instead of repeatedly reconstructing full nested
-competition bundles, and result materialization consumes aggregate competition
-summary fields for Bradley-Terry ratings. The durable competition bundle format
-is unchanged; replacing embedded evaluation bundles with references remains a
-larger protocol cleanup if storage and serialization costs continue to matter.
-
-PR #257 made measured inference compute mandatory for accepted benchmark
-evidence. Absolute evaluation bundles must record measured
-`max_inference_compute`, Relative competition bundles must record measured
-per-side inference compute, and local result materialization no longer
-reconstructs inference compute from legacy evaluation batches. No-op
-`benchmark evaluate` runs now skip benchmark view rematerialization when no new
-Absolute or Relative evidence was produced and the selected benchmark views are
-already present. Existing local result checkouts that predate this contract
-should be regenerated rather than supported through fallback paths.
-
-PR #258 started the Python benchmark implementation migration. `src/leibniz/`
-now defines `BenchmarkImplementation`, a benchmark implementation loader, and a
-transitional declaration-backed implementation. Benchmark roots may expose a
-single `benchmark.py` entry point, and Digits now has one that delegates to the
-existing declaration documents. `load_observation_generator` loads through the
-implementation interface, so future work can move behavior behind
-`benchmark.py` without changing benchmark runner call sites. Repository policy
-allows only the exact `benchmark.py` entry point under benchmark roots; other
-benchmark-root Python files remain rejected.
-
-PR #259 moved Digits' benchmark declarations into Python-owned construction.
-`src/leibniz/benchmarks/digits/benchmark.py` now constructs the Digits manifest,
-latent-factor declaration, materialization declaration, observation-formation
-declaration, and observation generator directly. The exported declaration
-documents remain checked artifacts, but Digits no longer reads them as runtime
-authority. This is the first concrete benchmark on the intended path where
-`benchmark.py` is the readable source of truth.
-
-PR #260 moved local benchmark result materialization onto the benchmark
-implementation boundary for packaged benchmark identity. Result view
-materialization now discovers packaged benchmark manifests by loading benchmark
-roots through `load_benchmark_implementation(...)` and reading
-`benchmark_manifest`, with `benchmark.py` as the primary benchmark-root signal
-and `manifest.json` retained only as the transitional declaration-backed signal.
-Do not reintroduce generic runtime or result-materialization paths that scan
-packaged benchmark declaration JSON as authority when an implementation entry
-point exists.
-
-Potential next steps for the benchmark implementation migration:
-
-- Move remaining benchmark-owned runtime decisions out of generic runner and
-  result code when the decision can be expressed as a method or record produced
-  by `BenchmarkImplementation`; keep generic layers responsible for orchestration
-  and validation, not Digits-specific policy.
-- Review direct reads of packaged benchmark JSON and distinguish exported
-  artifact/index checks from runtime authority. Exported declaration documents
-  should remain inspectable artifacts, but production behavior should prefer
-  `benchmark.py` where the implementation boundary exists.
-- Consider adding implementation-owned accessors for benchmark preview/showcase
-  data only when a real runtime caller needs them. Do not add placeholder public
-  methods simply to make all benchmark-root files reachable through Python.
-
-Potential next steps for benchmark result semantics:
-
-- Improve the training-process estimate of benchmark score. The current
-  estimate is a validation-loss proxy and can materially overstate the later
-  accepted Absolute Score; it should either be calibrated against the benchmark
-  scoring recipe or kept out of score-frame presentation until measured under
-  the evaluation contract.
-
-Potential next steps for evaluation performance:
-
+- Improve or remove the training-process benchmark-score estimate. The current
+  validation-loss proxy can overstate later accepted Absolute Score; it should
+  be calibrated against the benchmark scoring recipe or kept out of score-frame
+  presentation until measured under the evaluation contract.
 - Replace embedded accepted evaluation bundles inside Relative competition
   bundles with digest/path references once the reference contract is clear, so
   each competition does not duplicate large Absolute evidence.
-- Keep profiling no-op evaluation on clean result checkouts; the remaining
-  fixed cost should come from accepted evidence discovery, summary parsing,
+- Keep profiling no-op evaluation on clean result checkouts. Remaining fixed
+  cost should come from accepted evidence discovery, summary parsing,
   Bradley-Terry fitting, and view transport rather than legacy recomputation.
-- Consider making result view materialization more incremental after the
-  durable evidence format stabilizes, but do not add caches or compatibility
-  layers that allow unmeasured accepted evidence onto plots.
+- Consider making result view materialization more incremental after durable
+  evidence formats stabilize, but do not add caches or compatibility layers
+  that allow unmeasured accepted evidence onto plots.
 
-## Proposed Migration: Python Benchmark Implementations
+## Benchmark Implementation Migration Plan
 
-The next benchmark architecture direction is to stop treating JSON-backed
-manifests as the benchmark source of truth. Real-world validation sources such
-as MNIST require benchmark-owned Python code for download, integrity checking,
-parsing, label mapping, tensor adaptation, and potentially multi-source
-validation scoring. `src/leibniz/` should therefore define the class/protocol
-interfaces that each benchmark implementation must satisfy, while each
-benchmark package provides a `benchmark.py` implementation as its authoritative
-definition.
+The migration target is an implementation-owned benchmark architecture.
+Real-world validation sources such as MNIST require benchmark-owned Python code
+for download, integrity checking, parsing, label mapping, tensor adaptation, and
+potentially multi-source validation scoring. `src/leibniz/` should therefore
+define the class/protocol interfaces that each benchmark implementation must
+satisfy, while each benchmark package provides a `benchmark.py` implementation
+as its authoritative definition.
 
 End state:
 
@@ -315,23 +158,16 @@ End state:
 
 Migration sequence:
 
-1. Completed in PR #258: add core benchmark implementation protocols/classes in
-   `src/leibniz/`, add a benchmark implementation loader for benchmark roots,
-   allow `benchmark.py` as the benchmark implementation entry point, and route
-   `load_observation_generator(benchmark_root)` through the loader.
-2. Completed in PR #259: move Digits' generated-observation declarations into
-   Python-owned construction. `src/leibniz/benchmarks/digits/benchmark.py`
-   directly constructs the benchmark manifest, latent-factor declaration,
-   materialization declaration, observation-formation declaration, and
-   observation generator. Existing JSON documents are exported artifacts
-   cross-checked against the Python implementation, not the source read by
-   training/evaluation.
-3. Replace file-system benchmark discovery that looks for `manifest` documents
-   with implementation discovery. CLI benchmark selection, console artifact
-   indexing, local result materialization, and protocol authority scans should
-   ask benchmark implementations for their manifest/reference records rather
-   than walking hand-authored manifest files as authority.
-4. Tighten the sample-generation protocol boundary. Because benchmarks now own
+1. Completed in PRs #258-#260: establish the implementation interface, move
+   Digits declaration construction into `benchmark.py`, route observation
+   generation through the loader, and make local result materialization use
+   implementation-owned benchmark manifests.
+2. Continue replacing file-system benchmark discovery that treats `manifest`
+   documents as runtime authority. CLI benchmark selection, console data, and
+   protocol authority scans should ask benchmark implementations for
+   manifest/reference records where they consume benchmark behavior, while
+   exported artifact indexes may still inspect JSON files as artifacts.
+3. Tighten the sample-generation protocol boundary. Because benchmarks now own
    sample generation, `src/leibniz/` should stop carrying field-specific
    machinery whose only purpose is constructing image-like observations. Core
    code should define the generic sample/result interfaces, typed tensor-like
@@ -339,7 +175,7 @@ Migration sequence:
    that every benchmark must satisfy. Benchmark implementations should return
    generic protocol objects, such as typed tensors or other benchmark-declared
    sample payloads, rather than relying on core image-construction helpers.
-5. Retire core image-construction machinery once Digits no longer needs it as a
+4. Retire core image-construction machinery once Digits no longer needs it as a
    shared runtime dependency. The likely removal surface includes genericized
    or benchmark-owned replacements for observation formation, component-mark
    rasterization, field-specific geometry helpers, and any source-layer code
@@ -347,7 +183,7 @@ Migration sequence:
    truly cross-benchmark protocol concepts, such as typed payload shape,
    complexity class declarations, reproducibility identifiers, sample ids,
    accepted events, scoring evidence, and resource measurements.
-6. Generalize complexity/curriculum contracts for non-image benchmarks. Chess is
+5. Generalize complexity/curriculum contracts for non-image benchmarks. Chess is
    the next benchmark to add, so the common interface should not assume spatial
    fields, materialized canvases, affine nuisance transforms, or finite rendered
    component vocabularies. Core should ask benchmarks for benchmark-independent
@@ -355,31 +191,32 @@ Migration sequence:
    classes, curriculum frontier/gating behavior, validation sources, and score
    evidence. Digits' canvas/state-complexity curriculum and Chess' position or
    game-state complexity should both fit through the same clean protocol.
-7. Define external validation source interfaces. A benchmark implementation
+6. Define external validation source interfaces. A benchmark implementation
    should be able to declare validation sources such as MNIST and return
    core-defined validation datasets/samples after download or local fixture
    loading. Source records should include source id, benchmark id, outcome
    mapping, split/version, checksum or content digest, license/citation
    metadata when available, parser/adaptation identity, sample count, payload
    type, complexity annotations when applicable, and scoring mechanic.
-8. Add validation result evidence independent of Absolute and Relative benchmark
+7. Add validation result evidence independent of Absolute and Relative benchmark
    scores. The first implementation can evaluate a checkpoint on MNIST and
    record accepted-mass and accuracy diagnostics, but the design should allow a
    validation suite score to be generated from a weighted or otherwise declared
    aggregate over multiple validation sources.
-9. Add validation view materialization and console presentation after the
+8. Add validation view materialization and console presentation after the
    durable evidence contract is clear. Validation should be a separate score
    frame from Absolute and Relative unless a later PR explicitly defines a
    combined frontier frame.
-10. Once benchmark implementations are authoritative, remove hand-authored
+9. Once benchmark implementations are authoritative, remove hand-authored
    benchmark JSON manifest loading from core evaluation paths. Keep JSON export
    commands only where useful for protocol inspection, publication, or backwards
    comparison during the unstable pre-release period.
 
 Reasonable next PRs:
 
-- Discovery PR: replace manifest-file benchmark discovery in CLI, local result
-  materialization, and console data with benchmark implementation discovery.
+- Discovery PR: replace remaining production manifest-file benchmark discovery
+  in CLI, console data, and protocol authority paths with benchmark
+  implementation discovery, without weakening exported artifact indexing.
 - Sample payload boundary PR: define the core typed sample payload protocol and
   migrate Digits generation to return that protocol object explicitly. This PR
   should identify which current image-construction modules can become

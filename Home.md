@@ -113,7 +113,11 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Add the validation evidence boundary without implementing MNIST. Define the
+1. Review and merge PR #266, which removes benchmark JSON manifests from
+   implementation and test authority, makes Digits and the Chess fixture expose
+   Python-owned manifests, and keeps durable evidence records on their existing
+   `benchmark_manifest` schema field.
+2. Add the validation evidence boundary without implementing MNIST. Define the
    core typed records needed for a benchmark-owned validation source to produce
    durable evidence: source identity, benchmark id, split/version, source
    content digest or checksum, parser/adaptation identity, outcome mapping,
@@ -122,17 +126,13 @@ Immediate PR sequence:
    Exercise the records with a small fixture validation source in tests, and do
    not add a second artifact/export API or make validation affect Absolute or
    Relative score frames.
-2. Implement MNIST as a Digits validation source. Add download/cache or fixture
+3. Implement MNIST as a Digits validation source. Add download/cache or fixture
    loading, checksum verification, parsing, label mapping to `digit-*`
    outcomes, typed tensor adaptation, accepted-mass scoring, and accuracy
    diagnostics using the validation-source/result contract.
-3. Add validation view materialization and console presentation after validation
+4. Add validation view materialization and console presentation after validation
    evidence exists. Validation should be a separate score frame from Absolute
    and Relative unless a later PR explicitly defines a combined frontier frame.
-4. Remove hand-authored benchmark JSON manifest loading from core evaluation
-   paths once benchmark implementations are authoritative. Keep JSON export
-   commands only where useful for protocol inspection, publication, or
-   backwards comparison during the unstable pre-release period.
 
 Migration backlog:
 

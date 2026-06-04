@@ -57,9 +57,10 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#265 establish implementation-owned benchmark
+Recent progress: PRs #258-#266 establish implementation-owned benchmark
 manifests, callable Digits and Chess generators, state-space-measure sample
-requests, and non-image sample support.
+requests, non-image sample support, and Python-owned benchmark declarations
+without hand-authored benchmark JSON authority.
 
 Target architecture:
 
@@ -114,25 +115,45 @@ Constraints to preserve:
 Immediate PR sequence:
 
 1. Retire core image-construction machinery that is only used by Digits. Move
-   Digits-specific field construction, affine acceptance, canvas-fit, and
-   preview helpers into `src/leibniz/benchmarks/digits/benchmark.py`, leaving
+   Digits-specific field construction, affine acceptance, canvas-fit, preview
+   sample selection, and console preview rendering hooks into
+   `src/leibniz/benchmarks/digits/benchmark.py`, leaving
    `src/leibniz/observation_generation.py` with only cross-benchmark sample
    containers, state-space-measure requests, reproducibility identifiers,
    generated-field transport, accepted-event/scoring plumbing, and resource
-   measurement concepts.
+   measurement concepts. Preserve the intentional Digits preview visual
+   contract, including deterministic materialization resolution sampling, or
+   make any visual change explicit in the PR body and tests.
 2. Move remaining benchmark-specific curriculum mechanics behind benchmark
    generators. Update runner/evaluation code so it requests only state-space
    extent and sample shape from a generator; it must not request component,
    resolution, nuisance, variation, field-generation, or Digits-specific
    mechanics directly.
 3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
-   state-space interval contract without depending on image fields. Use it to
-   prove the runner can request an interval and receive either samples in that
-   interval or an empty sample set, with the benchmark owning the meaning of
-   its state-space measure.
+   state-space interval contract without depending on image fields, and use it
+   to remove remaining Digits-only assumptions from runner, result
+   materialization, and console code. The PR should prove the runner can
+   request an interval and receive either samples in that interval or an empty
+   sample set, with the benchmark owning the meaning of its state-space
+   measure.
 
 Deferred but still relevant:
 
+- Add the validation evidence boundary after the generator/core split is clean.
+  Define core typed records for benchmark-owned validation sources: source
+  identity, benchmark id, split/version, source digest or checksum,
+  parser/adaptation identity, outcome mapping, sample count, optional generated
+  field type, optional state-space measure annotations, scoring mechanic, and
+  validation-result measurements. Exercise the records with a small fixture
+  validation source before implementing MNIST.
+- Implement MNIST as a Digits validation source after the validation evidence
+  boundary exists. Keep download/cache, checksum verification, parsing, label
+  mapping, tensor adaptation, accepted-mass scoring, and accuracy diagnostics
+  inside the Digits benchmark package.
+- Add validation view materialization and console presentation after validation
+  evidence exists. Validation should remain a separate score frame from
+  Absolute and Relative unless a later PR explicitly defines a combined
+  frontier frame.
 - Improve or remove the training-process benchmark-score estimate. The current
   validation-loss proxy can overstate later accepted Absolute Score; it should
   be calibrated against the benchmark scoring recipe or kept out of score-frame
@@ -181,6 +202,10 @@ Design constraints for the active migration:
   runner should ask for a benchmark-declared state-space measure and interval,
   then let the generator decide how to realize that interval for its domain.
   Discrete latent state-set size is one measure, not the universal contract.
+- Unsupported state-space intervals are represented by an empty generated
+  sample set, not by runner-side benchmark knowledge. A curriculum can request
+  a broad interval and let each benchmark decide whether it can realize any
+  samples in that interval.
 - Avoid redundant data-description APIs. If a generator returns a sample-set
   object, that object should be the source for requested shape, field
   availability/type, outcome, state-space measure/value, and reproducibility
@@ -195,6 +220,10 @@ Design constraints for the active migration:
 - Artifacts are consequences, not authority. JSON and views should be outputs of
   calculations, accepted evidence, or derived summaries, never a second
   implementation.
+- Console previews and source inspection should be tight outputs of benchmark
+  implementation code. The console may format or display generated data, but it
+  should not contain parallel benchmark logic that can drift from the generator
+  or evaluator being inspected.
 - Version the scientific model, not just the benchmark. Generator refinements
   to stroke logic, nuisance distributions, source adaptation, or domain
   assumptions should be identifiable so runs can be compared and reproduced.

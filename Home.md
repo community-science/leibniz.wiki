@@ -124,13 +124,18 @@ Immediate PR sequence:
    measurement concepts. Preserve the intentional Digits preview visual
    contract, including deterministic materialization resolution sampling, or
    make any visual change explicit in the PR body and tests.
-2. Move remaining benchmark-specific curriculum mechanics behind benchmark
+2. Re-read `src/leibniz/benchmarks/digits/benchmark.py` after the move and
+   aggressively collapse internal transition structure. Remove redundant
+   helper layers, aliases, wrappers, duplicated sample/formation records, and
+   indirect control paths so the Digits `Generator.__call__` path is the
+   inspectable implementation, not a facade over migrated scaffolding.
+3. Move remaining benchmark-specific curriculum mechanics behind benchmark
    generators. Update runner/evaluation code so it requests a
    benchmark-declared state-space measure plus a log2-scaled interval and
    sample shape from a generator; the runner must not request component,
    resolution, nuisance, variation, field-generation, latent-state count, or
    Digits-specific mechanics directly.
-3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+4. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
    assumptions from runner, result materialization, and console code. The PR

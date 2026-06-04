@@ -57,10 +57,9 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#262 established the benchmark implementation
-boundary, moved Digits declaration construction into `benchmark.py`, and routed
-observation generation, local result materialization, CLI benchmark selection,
-and console benchmark previews through implementation-owned benchmark manifests.
+Recent progress: PRs #258-#263 establish implementation-owned benchmark
+manifests and make Digits generation a first-class callable surface returning
+one generated sample-set schema.
 
 Constraints to preserve:
 
@@ -86,15 +85,21 @@ Constraints to preserve:
 
 Immediate next steps:
 
-- Make the Digits data generator a first-class benchmark-definition surface:
-  define a single shape-aware sample-set object returned by reusable data
-  generators and consumed directly by training, evaluation, and console preview
-  paths; make Digits produce device-native scalar, vector, or tensor-shaped
-  outputs through that surface; and remove Digits image-formation assumptions
-  from core sample generation paths.
-- Generalize benchmark complexity/curriculum calculation with a small non-image
-  benchmark pressure test so the next interface does not encode Digits canvas
-  assumptions.
+- Replace benchmark-runner-owned Digits curriculum parameters with a generated
+  sample request for a benchmark-declared state-space measure interval. For
+  Digits, the first measure should be the size of the latent state set, so the
+  runner can ask for samples with state-space measure between `M` and `N`, with
+  `M == N` allowed. The generator should choose the internal component,
+  resolution, nuisance, and field-generation details needed to satisfy that
+  request.
+- Collapse any remaining public generator contract that exists only to serve
+  Digits internals. Core should need a request shape, seed, optional field
+  inclusion, and a target state-space measure interval; benchmark-specific
+  details should stay inside the generator implementation unless they are
+  durable evidence fields on the returned sample set.
+- After the state-space-measure request contract works for Digits, add a small
+  non-image pressure test so the interface does not encode canvas, affine
+  variation, or rendered-component assumptions.
 - Add validation-source calculation and validation-result evidence after the
   runtime benchmark boundary can express generated samples and complexity
   without benchmark-specific core code.
@@ -152,69 +157,76 @@ End state:
 
 Migration sequence:
 
-1. Tighten the data-generator protocol boundary. Because benchmark definitions
-   are composed from stand-alone surfaces, `src/leibniz/` should stop carrying
-   field-specific machinery whose only purpose is constructing image-like
-   observations. Core code should define one returned sample-set object that
-   carries payload type, requested output shape or structure, outcomes,
-   complexity metadata, reproducibility identity, and evidence-ready metadata.
-   The Digits data generator should expose a hot-path sample generation
-   operation that can be used directly or by benchmark runners, returning that
-   object with scalar, vectorized, or tensor-shaped device-native payloads,
-   labels, and compact metadata without forcing per-sample Python objects
-   through training.
-2. Retire core image-construction machinery once Digits no longer needs it as a
-   shared runtime dependency. The likely removal surface includes genericized
-   or benchmark-owned replacements for observation formation, component-mark
-   rasterization, field-specific geometry helpers, and any source-layer code
-   that exists only to render synthetic images. Keep only the parts that are
-   truly cross-benchmark protocol concepts, such as typed payload shape,
-   complexity class declarations, reproducibility identifiers, sample ids,
-   accepted events, scoring evidence, and resource measurements.
-3. Generalize complexity/curriculum contracts for non-image benchmarks. Chess is
-   the next benchmark to add, so the common interface should not assume spatial
-   fields, materialized canvases, affine nuisance transforms, or finite rendered
-   component vocabularies. Core should ask benchmarks for benchmark-independent
-   concepts: outcome space, sample payload type, complexity coordinates or
-   classes, curriculum frontier/gating behavior, validation sources, and score
-   evidence. Digits' canvas/state-complexity curriculum and Chess' position or
-   game-state complexity should both fit through the same clean protocol.
-4. Define external validation source interfaces. A benchmark implementation
+1. Make state-space measure intervals the runner/generator contract. The
+   benchmark runner should request generated samples by benchmark-declared
+   state-space measure, lower/upper bound, requested output shape, seed, and
+   optional field inclusion. For Digits, a request such as
+   `state_measure="latent_state_set_size", min_value=M, max_value=N` asks the
+   generator for samples whose latent state-set size falls in that interval,
+   with `M == N` meaning an exact rung. Continuous-state benchmarks should use
+   the same interval shape with a domain-specific state-space measure such as
+   phase-space volume, probability mass under a declared distribution,
+   resolution, entropy, or another benchmark-owned measure.
+2. Move Digits curriculum mechanics behind the Digits generator. Component
+   count, canvas resolution, nuisance extent, variation sampling,
+   discriminability checks, and tensor/field construction are implementation
+   details unless they are needed as returned sample facts or durable evidence.
+   The runner should stop passing Digits-specific resolution assignments or
+   variation extents as curriculum controls.
+3. Keep the core generator contract minimal. Core should define the generated
+   sample-set schema, reproducibility inputs, output shape request, optional
+   field inclusion, and benchmark-declared state-space measure interval. Any
+   additional method or record must be justified by the runner contract or by
+   durable evidence.
+4. Pressure-test the contract with a non-image benchmark. Chess is the next
+   benchmark candidate because it should fit the same state-space-measure
+   request using a discrete measure such as valid move count, without canvas,
+   affine nuisance transforms, or rendered components.
+5. Retire core image-construction machinery once Digits no longer needs it as a
+   shared runtime dependency. Keep only truly cross-benchmark protocol
+   concepts, such as typed generated fields, state-space-measure requests,
+   reproducibility identifiers, sample ids, accepted events, scoring evidence,
+   and resource measurements.
+6. Define external validation source interfaces. A benchmark implementation
    should be able to declare validation sources such as MNIST and return
    core-defined validation datasets/samples after download or local fixture
    loading. Source records should include source id, benchmark id, outcome
    mapping, split/version, checksum or content digest, license/citation
-   metadata when available, parser/adaptation identity, sample count, payload
-   type, complexity annotations when applicable, and scoring mechanic.
-5. Add validation result evidence independent of Absolute and Relative benchmark
+   metadata when available, parser/adaptation identity, sample count, generated
+   field type, complexity annotations when applicable, and scoring mechanic.
+7. Add validation result evidence independent of Absolute and Relative benchmark
    scores. The first implementation can evaluate a checkpoint on MNIST and
    record accepted-mass and accuracy diagnostics, but the design should allow a
    validation suite score to be generated from a weighted or otherwise declared
    aggregate over multiple validation sources.
-6. Add validation view materialization and console presentation after the
+8. Add validation view materialization and console presentation after the
    durable evidence contract is clear. Validation should be a separate score
    frame from Absolute and Relative unless a later PR explicitly defines a
    combined frontier frame.
-7. Once benchmark implementations are authoritative, remove hand-authored
+9. Once benchmark implementations are authoritative, remove hand-authored
    benchmark JSON manifest loading from core evaluation paths. Keep JSON export
    commands only where useful for protocol inspection, publication, or backwards
    comparison during the unstable pre-release period.
 
 Reasonable next PRs:
 
-- First-class Digits generator PR: define the core shape-aware sample-set object
-  returned by reusable data generators; migrate Digits generation to a
-  first-class surface that returns that object with device-native scalar,
-  vector, or tensor-shaped outputs from one sample-generation operation; include
-  generator identity/version, reproducibility inputs, payload facts, outcomes,
-  complexity, and compact metadata on that returned object; have training,
-  evaluation, and console previews consume the same returned object; and add
-  tests proving core sample generation no longer reaches into Digits-specific
-  formation details.
-- Complexity and non-image benchmark PR: define benchmark-independent
-  complexity coordinates and curriculum/frontier hooks, then add a minimal
-  fixture-backed Chess implementation to prove the API does not assume spatial
-  tensors or rendered components.
+- State-space-measure request PR: add a small core request object or protocol
+  fields for state-space measure id, lower bound, upper bound, requested shape,
+  seed, and `include_fields`; make Digits use latent state-set size as its
+  first measure; migrate benchmark runner curriculum generation to call the
+  Digits generator with that request instead of passing resolution assignment,
+  component count, or variation extent as runner-owned curriculum controls; and
+  assert that returned samples report state-space measure values inside the
+  requested interval.
+- Generator-internal Digits curriculum PR: move remaining Digits resolution,
+  nuisance, discriminability, and state-count selection logic behind
+  `Generator.__call__`, deleting any runner-facing helper that only exists to
+  compute Digits-specific curriculum rungs.
+- Non-image pressure PR: add a minimal fixture-backed Chess generator using the
+  same state-space-measure request contract, proving the runner does not assume
+  spatial tensors, rendered components, or affine variation. Use a discrete
+  Chess measure such as number of possible valid moves from the generated
+  position.
 - Validation evidence PR: add `ValidationSource`, validation datasets/samples,
   validation result bundles, and console/result materialization for validation
   as a score frame separate from Absolute and Relative.
@@ -234,10 +246,10 @@ Design constraints for this migration:
 - Minimize the number of benchmark-surface APIs. Each added method, record, or
   protocol must justify its cognitive cost; prefer one coherent object or
   operation with derived views over parallel APIs that users must keep in sync.
-- Keep one source of truth per fact. Payload shape, dtype, outcome, complexity,
-  seed, generator version, and source identity should not be copied across
-  parallel records; if a fact appears in more than one view, one view must be
-  derived.
+- Keep one source of truth per fact. Requested shape, generated field type,
+  outcome, state-space measure, seed, generator version, and source identity
+  should not be copied across parallel records; if a fact appears in more than
+  one view, one view must be derived.
 - Every major surface in a benchmark definition should be meaningful on its
   own. A data generator, validation source, curriculum, or scoring surface
   should be something a user can inspect and use directly for scientific work,
@@ -253,11 +265,16 @@ Design constraints for this migration:
   ordinary interface. The same sample-generation operation should accept a
   requested output shape and return implementation-produced device-native
   outputs without materializing a Python object per sample.
+- Benchmark runners request state-space extent, not generator mechanics. The
+  runner should ask for a benchmark-declared state-space measure and interval,
+  then let the generator decide how to realize that interval for its domain.
+  Discrete latent state-set size is one measure, not the universal contract.
 - Avoid redundant data-description APIs. If a generator returns a sample-set
-  object, that object should be the source for payload shape, dtype, outcome,
-  complexity, and metadata facts; any schema or description view should be
-  derived from it or from generator capabilities, not maintained as a parallel
-  record with duplicate fields.
+  object, that object should be the source for requested shape, field
+  availability/type, outcome, state-space measure/value, and reproducibility
+  facts; any schema or description view should be derived from it or from
+  generator capabilities, not maintained as a parallel record with duplicate
+  fields.
 - Request shape is a parameter, not a different API. One sample-generation
   operation should cover scalar, vector, and tensor-shaped output requests.
 - Prefer composable objects over manager or factory layers. If `benchmark.py`
@@ -270,28 +287,29 @@ Design constraints for this migration:
   to stroke logic, nuisance distributions, source adaptation, or domain
   assumptions should be identifiable so runs can be compared and reproduced.
 - Make reproducibility cheap to do correctly. Seeds, generator version,
-  requested shape, determinism-relevant device facts, and complexity settings
-  should naturally travel with generated sample sets.
-- Keep metadata compact and structured. Metadata can exceed what training
-  consumes, but it must not force per-sample Python object churn on high-volume
-  generation paths.
+  requested shape, determinism-relevant device facts, and state-space measure
+  settings should naturally travel with generated sample sets.
+- Keep generated sample facts compact and structured. Facts that matter to
+  runners, evaluation, reproducibility, or evidence should be typed fields on
+  the request, sample set, or sample records rather than generic metadata
+  pockets.
 - Names should match the scientific concept. Prefer names such as
-  `generate_sample`, `sample_set`, `generator`, `validation_source`, and
-  `curriculum` over names that expose implementation mechanics.
+  `generator`, `sample_set`, `validation_source`, and `curriculum` over names
+  that expose implementation mechanics.
 - Every public API should have a direct user story. If a benchmark author or
   researcher cannot use an API for a clear purpose in one sentence, the API is
   probably premature.
 - Core benchmark APIs should focus on shared protocol information: outcome
-  spaces, sample payload typing, complexity coordinates/classes, curriculum or
-  evaluation gates, reproducibility metadata, resource measurements, and
-  durable evidence records.
+  spaces, generated field typing, state-space-measure requests, curriculum or
+  evaluation gates, reproducibility facts, resource measurements, and durable
+  evidence records.
 - Avoid image-first abstractions in new core contracts. Spatial tensors are one
-  possible sample payload, not the benchmark abstraction.
+  possible generated field, not the benchmark abstraction.
 - Do not make MNIST a special core case. MNIST should be the first external
   validation source implemented by the Digits benchmark package.
 - Do not make Chess a special core case either. Use Chess to keep the benchmark
   protocol honest about non-image samples, richer structure, and different
-  complexity axes.
+  state-space measures.
 - Do not let arbitrary benchmark Python silently define durable evidence shape.
   Benchmark implementations may load and adapt data, but they must return
   core-defined validation/evaluation objects and records.

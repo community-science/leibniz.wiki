@@ -228,6 +228,9 @@ Design constraints for this migration:
   small, explicit, unsurprising, and straightforward to implement. Avoid clever
   registration magic, sprawling inheritance hierarchies, implicit global state,
   or boilerplate-heavy patterns that obscure what a benchmark does.
+- Minimize the number of benchmark-surface APIs. Each added method, record, or
+  protocol must justify its cognitive cost; prefer one coherent object or
+  operation with derived views over parallel APIs that users must keep in sync.
 - Every major surface in a benchmark definition should be meaningful on its
   own. A data generator, validation source, curriculum, or scoring surface
   should be something a user can inspect and use directly for scientific work,

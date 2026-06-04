@@ -125,17 +125,18 @@ Immediate PR sequence:
    contract, including deterministic materialization resolution sampling, or
    make any visual change explicit in the PR body and tests.
 2. Move remaining benchmark-specific curriculum mechanics behind benchmark
-   generators. Update runner/evaluation code so it requests only state-space
-   extent and sample shape from a generator; it must not request component,
-   resolution, nuisance, variation, field-generation, or Digits-specific
-   mechanics directly.
+   generators. Update runner/evaluation code so it requests a
+   benchmark-declared state-space measure plus a log2-scaled interval and
+   sample shape from a generator; the runner must not request component,
+   resolution, nuisance, variation, field-generation, latent-state count, or
+   Digits-specific mechanics directly.
 3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
-   state-space interval contract without depending on image fields, and use it
-   to remove remaining Digits-only assumptions from runner, result
-   materialization, and console code. The PR should prove the runner can
-   request an interval and receive either samples in that interval or an empty
-   sample set, with the benchmark owning the meaning of its state-space
-   measure.
+   state-space interval contract without depending on image fields or discrete
+   latent state-set size, and use it to remove remaining Digits-only
+   assumptions from runner, result materialization, and console code. The PR
+   should prove the runner can request a benchmark-declared measure interval
+   and receive either samples in that interval or an empty sample set, with the
+   benchmark owning how that measure is realized for its domain.
 
 Deferred but still relevant:
 

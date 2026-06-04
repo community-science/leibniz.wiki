@@ -86,19 +86,18 @@ Constraints to preserve:
 
 Immediate next steps:
 
-- Rename protocol-authority tests and helper comments around committed benchmark
-  declarations so they state that `src/leibniz/protocol_authority.py` scans
-  exported JSON protocol artifacts, not runtime benchmark roots; add a
-  regression test that a `benchmark.py`-only benchmark root is not required for
-  artifact scanning.
-- Move benchmark-owned runtime decisions out of generic runner and result code
-  when the decision can be expressed as a method or record produced by
-  `BenchmarkImplementation`. Generic layers should orchestrate and validate;
-  benchmark packages should own domain policy.
-- Tighten the sample payload boundary so core benchmark APIs do not assume
-  image-like observations. Define the generic payload, outcome, complexity,
-  curriculum, and evidence contracts that Digits and non-image benchmarks can
-  both satisfy.
+- Add implementation-owned benchmark export manifests: each benchmark
+  implementation should declare the protocol artifacts it exports, and console
+  artifact indexing plus protocol authority scans should consume that export
+  list instead of inferring benchmark package authority from arbitrary JSON
+  walks.
+- Split sample payloads from image formation: define the core sample payload
+  contract used by benchmark runners/evaluators, move Digits image-specific
+  formation behind the Digits implementation boundary, and keep only generic
+  payload/evidence types in core.
+- Generalize benchmark complexity/curriculum contracts with a small non-image
+  benchmark pressure test so the next interface does not encode Digits canvas
+  assumptions.
 
 Deferred but still relevant:
 
@@ -146,10 +145,10 @@ End state:
 
 Migration sequence:
 
-1. Keep exported-artifact scanning separate from runtime benchmark discovery.
-   Protocol authority scans may inspect committed benchmark JSON as protocol
-   artifacts, but runtime benchmark behavior should flow through benchmark
-   implementations.
+1. Add an implementation-owned export contract for benchmark package artifacts.
+   Protocol authority scans and console artifact indexes should consume declared
+   benchmark exports, while runtime benchmark behavior continues to flow through
+   benchmark implementations.
 2. Tighten the sample-generation protocol boundary. Because benchmarks now own
    sample generation, `src/leibniz/` should stop carrying field-specific
    machinery whose only purpose is constructing image-like observations. Core
@@ -197,30 +196,28 @@ Migration sequence:
 
 Reasonable next PRs:
 
-- Protocol authority artifact-scope PR: rename protocol-authority tests and
-  helper comments around committed benchmark declarations so they state that
-  `src/leibniz/protocol_authority.py` scans exported JSON protocol artifacts,
-  not runtime benchmark roots; add a regression test that a `benchmark.py`-only
-  benchmark root is not required for artifact scanning.
-- Sample payload boundary PR: define the core typed sample payload protocol and
-  migrate Digits generation to return that protocol object explicitly, with a
-  short removal map for current image-construction modules that should become
-  benchmark-owned or disappear.
-- Complexity contract PR: define benchmark-independent complexity coordinates,
-  classes, and curriculum/frontier gate hooks that can cover both Digits and a
-  future Chess benchmark without assuming spatial tensors.
-- Chess benchmark skeleton PR: add a minimal Chess benchmark implementation or
-  fixture-backed prototype to pressure-test the sample payload and complexity
-  interfaces before the MNIST validation work overfits the API to images.
-- Validation contract PR: add `ValidationSource`, validation samples/datasets,
-  validation result bundles, and a local fixture-backed source so the contract
-  is testable without network access.
-- MNIST PR: implement MNIST as a Digits validation source with download/cache,
-  checksum verification, parsing, label mapping to `digit-*` outcomes, typed
-  tensor adaptation, accepted-mass scoring, and accuracy diagnostics.
-- Validation aggregation PR: define validation suites and weighted or otherwise
-  declared multi-source aggregation after at least one real source and one
-  fixture source exist.
+- Benchmark export contract PR: add a `BenchmarkImplementation.exported_artifacts`
+  style API returning typed artifact references or repository-relative export
+  records; make Digits declare its manifest, latent factors, materialization,
+  observation formation, and showcase exports; update console artifact indexing
+  and protocol authority discovery to use these declared exports for packaged
+  benchmarks while preserving explicit fixture/result artifact scans.
+- Sample payload and Digits ownership PR: define the core typed sample payload
+  and generated-sample record consumed by training/evaluation/console; migrate
+  Digits generation to return that payload through its implementation; move or
+  mark for removal the image-formation helpers that are only Digits runtime
+  machinery.
+- Complexity and non-image benchmark PR: define benchmark-independent
+  complexity coordinates, curriculum/frontier hooks, and validation-source
+  placeholders, then add a minimal fixture-backed Chess implementation to prove
+  the API does not assume spatial tensors or rendered components.
+- Validation evidence PR: add `ValidationSource`, validation datasets/samples,
+  validation result bundles, and console/result materialization for validation
+  as a score frame separate from Absolute and Relative.
+- MNIST validation PR: implement MNIST as a Digits validation source with
+  download/cache, checksum verification, parsing, label mapping to `digit-*`
+  outcomes, typed tensor adaptation, accepted-mass scoring, and accuracy
+  diagnostics.
 
 Design constraints for this migration:
 

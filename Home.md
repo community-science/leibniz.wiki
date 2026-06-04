@@ -205,9 +205,12 @@ Reasonable next PRs:
 - First-class Digits generator PR: define the core shape-aware sample-set object
   returned by reusable data generators; migrate Digits generation to a
   first-class surface that returns that object with device-native scalar,
-  vector, or tensor-shaped outputs; have training, evaluation, and console
-  previews consume the same returned object; and add tests proving core sample
-  generation no longer reaches into Digits-specific formation details.
+  vector, or tensor-shaped outputs from one sample-generation operation; include
+  generator identity/version, reproducibility inputs, payload facts, outcomes,
+  complexity, and compact metadata on that returned object; have training,
+  evaluation, and console previews consume the same returned object; and add
+  tests proving core sample generation no longer reaches into Digits-specific
+  formation details.
 - Complexity and non-image benchmark PR: define benchmark-independent
   complexity coordinates and curriculum/frontier hooks, then add a minimal
   fixture-backed Chess implementation to prove the API does not assume spatial
@@ -231,6 +234,10 @@ Design constraints for this migration:
 - Minimize the number of benchmark-surface APIs. Each added method, record, or
   protocol must justify its cognitive cost; prefer one coherent object or
   operation with derived views over parallel APIs that users must keep in sync.
+- Keep one source of truth per fact. Payload shape, dtype, outcome, complexity,
+  seed, generator version, and source identity should not be copied across
+  parallel records; if a fact appears in more than one view, one view must be
+  derived.
 - Every major surface in a benchmark definition should be meaningful on its
   own. A data generator, validation source, curriculum, or scoring surface
   should be something a user can inspect and use directly for scientific work,
@@ -242,16 +249,38 @@ Design constraints for this migration:
 - Benchmark surfaces own sample generation and domain adaptation. Core code
   should not know how to draw Digits images, parse MNIST pixels, or build Chess
   positions except through generic typed sample/evidence interfaces.
-- The hot path must be shape-aware and vectorization-friendly. Core may define
-  evidence records and serialization funnels, but training and evaluation
-  should be able to request many samples at once and consume
-  implementation-produced device-native outputs without materializing a Python
-  object per sample.
+- Benchmark APIs should make fast hot paths the default result of using the
+  ordinary interface. The same sample-generation operation should accept a
+  requested output shape and return implementation-produced device-native
+  outputs without materializing a Python object per sample.
 - Avoid redundant data-description APIs. If a generator returns a sample-set
   object, that object should be the source for payload shape, dtype, outcome,
   complexity, and metadata facts; any schema or description view should be
   derived from it or from generator capabilities, not maintained as a parallel
   record with duplicate fields.
+- Request shape is a parameter, not a different API. One sample-generation
+  operation should cover scalar, vector, and tensor-shaped output requests.
+- Prefer composable objects over manager or factory layers. If `benchmark.py`
+  can expose a generator, validation source, curriculum, or scorer plainly,
+  avoid registries, implicit globals, and framework-like indirection.
+- Artifacts are consequences, not authority. JSON and views should be outputs of
+  calculations, accepted evidence, or derived summaries, never a second
+  implementation.
+- Version the scientific model, not just the benchmark. Generator refinements
+  to stroke logic, nuisance distributions, source adaptation, or domain
+  assumptions should be identifiable so runs can be compared and reproduced.
+- Make reproducibility cheap to do correctly. Seeds, generator version,
+  requested shape, determinism-relevant device facts, and complexity settings
+  should naturally travel with generated sample sets.
+- Keep metadata compact and structured. Metadata can exceed what training
+  consumes, but it must not force per-sample Python object churn on high-volume
+  generation paths.
+- Names should match the scientific concept. Prefer names such as
+  `generate_sample`, `sample_set`, `generator`, `validation_source`, and
+  `curriculum` over names that expose implementation mechanics.
+- Every public API should have a direct user story. If a benchmark author or
+  researcher cannot use an API for a clear purpose in one sentence, the API is
+  probably premature.
 - Core benchmark APIs should focus on shared protocol information: outcome
   spaces, sample payload typing, complexity coordinates/classes, curriculum or
   evaluation gates, reproducibility metadata, resource measurements, and

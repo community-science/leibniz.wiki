@@ -204,6 +204,14 @@ available. The benchmark performance plot renders true frontier points above
 overlapping non-frontier measurements, and the table below the plot lists only
 the active frontier for the selected cost and score axes.
 
+PR #256 reduced the fixed CPU cost of no-op Relative evaluation and benchmark
+view materialization. Relative scheduling now builds a compact index of
+accepted competition summaries instead of repeatedly reconstructing full nested
+competition bundles, and result materialization consumes aggregate competition
+summary fields for Bradley-Terry ratings. The durable competition bundle format
+is unchanged; replacing embedded evaluation bundles with references remains a
+larger protocol cleanup if storage and serialization costs continue to matter.
+
 A follow-up PR should improve the training-process estimate of benchmark score.
 The current estimate is a validation-loss proxy and can materially overstate
 the later accepted Absolute Score; it should either be calibrated against the

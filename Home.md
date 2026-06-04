@@ -57,10 +57,10 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents remain exported protocol artifacts, evidence payloads, or
 cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#261 established the benchmark implementation
+Recent progress: PRs #258-#262 established the benchmark implementation
 boundary, moved Digits declaration construction into `benchmark.py`, and routed
-observation generation, local result materialization, and CLI benchmark
-selection through implementation-owned benchmark manifests.
+observation generation, local result materialization, CLI benchmark selection,
+and console benchmark previews through implementation-owned benchmark manifests.
 
 Constraints to preserve:
 
@@ -86,10 +86,11 @@ Constraints to preserve:
 
 Immediate next steps:
 
-- Update console benchmark tasks in `src/leibniz/console/data.py` to discover
-  packaged benchmark roots with `discover_benchmark_roots(...)` and load
-  previews through benchmark implementations, while leaving artifact-index
-  entries for exported JSON files intact.
+- Rename protocol-authority tests and helper comments around committed benchmark
+  declarations so they state that `src/leibniz/protocol_authority.py` scans
+  exported JSON protocol artifacts, not runtime benchmark roots; add a
+  regression test that a `benchmark.py`-only benchmark root is not required for
+  artifact scanning.
 - Move benchmark-owned runtime decisions out of generic runner and result code
   when the decision can be expressed as a method or record produced by
   `BenchmarkImplementation`. Generic layers should orchestrate and validate;
@@ -145,11 +146,10 @@ End state:
 
 Migration sequence:
 
-1. Continue replacing file-system benchmark discovery that treats `manifest`
-   documents as runtime authority. Console data and protocol authority scans
-   should ask benchmark implementations for manifest/reference records where
-   they consume benchmark behavior, while exported artifact indexes may still
-   inspect JSON files as artifacts.
+1. Keep exported-artifact scanning separate from runtime benchmark discovery.
+   Protocol authority scans may inspect committed benchmark JSON as protocol
+   artifacts, but runtime benchmark behavior should flow through benchmark
+   implementations.
 2. Tighten the sample-generation protocol boundary. Because benchmarks now own
    sample generation, `src/leibniz/` should stop carrying field-specific
    machinery whose only purpose is constructing image-like observations. Core
@@ -197,12 +197,6 @@ Migration sequence:
 
 Reasonable next PRs:
 
-- Console benchmark-task PR: in `src/leibniz/console/data.py`, build
-  `benchmark_tasks` by discovering packaged benchmark roots with
-  `discover_benchmark_roots(...)` and loading each root's implementation;
-  keep artifact-index entries for exported JSON files, but do not require
-  `manifest.json`, `latent_factors.json`, `materialization.json`, and
-  `observation_formation.json` before generating console benchmark previews.
 - Protocol authority artifact-scope PR: rename protocol-authority tests and
   helper comments around committed benchmark declarations so they state that
   `src/leibniz/protocol_authority.py` scans exported JSON protocol artifacts,

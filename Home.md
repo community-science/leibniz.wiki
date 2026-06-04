@@ -57,29 +57,12 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents remain exported protocol artifacts, evidence payloads, or
 cross-checks during the unstable pre-release period.
 
-Current status:
+Recent progress: PRs #258-#261 established the benchmark implementation
+boundary, moved Digits declaration construction into `benchmark.py`, and routed
+observation generation, local result materialization, and CLI benchmark
+selection through implementation-owned benchmark manifests.
 
-- PR #258 introduced `BenchmarkImplementation`, the benchmark implementation
-  loader, the transitional declaration-backed implementation, and the
-  `benchmark.py` entry point. `load_observation_generator(benchmark_root)` now
-  loads through this boundary.
-- PR #259 moved Digits' benchmark manifest, latent-factor declaration,
-  materialization declaration, observation-formation declaration, and
-  observation generator into Python-owned construction in
-  `src/leibniz/benchmarks/digits/benchmark.py`. The checked JSON declarations
-  are exported artifacts cross-checked against Python, not the runtime source
-  of truth.
-- PR #260 moved local result materialization onto the implementation boundary
-  for packaged benchmark identity. Result views now discover packaged benchmark
-  manifests through `load_benchmark_implementation(...).benchmark_manifest`;
-  `benchmark.py` is the primary benchmark-root signal, and `manifest.json`
-  remains only the transitional declaration-backed signal.
-- PR #261 added shared benchmark-root discovery in
-  `leibniz.benchmark_implementations.discover_benchmark_roots` and moved CLI
-  benchmark train/evaluate selection to implementation-owned manifests. CLI
-  selection no longer reads packaged `manifest.json` as runtime authority.
-
-Durable constraints from recent accepted work:
+Constraints to preserve:
 
 - No active LOC-reduction or code-quality-ratchet sprint exists. PR #227
   removed those artifacts; do not use line-count targets, hand-authored
@@ -103,11 +86,10 @@ Durable constraints from recent accepted work:
 
 Immediate next steps:
 
-- Finish auditing implementation-backed discovery. Review remaining packaged
-  benchmark JSON reads in console data and protocol authority code, and move
-  runtime authority to benchmark implementations where those paths consume
-  benchmark behavior. Keep artifact indexing and declaration cross-checks only
-  where they are explicitly about exported protocol files.
+- Update console benchmark tasks in `src/leibniz/console/data.py` to discover
+  packaged benchmark roots with `discover_benchmark_roots(...)` and load
+  previews through benchmark implementations, while leaving artifact-index
+  entries for exported JSON files intact.
 - Move benchmark-owned runtime decisions out of generic runner and result code
   when the decision can be expressed as a method or record produced by
   `BenchmarkImplementation`. Generic layers should orchestrate and validate;
@@ -163,17 +145,12 @@ End state:
 
 Migration sequence:
 
-1. Completed in PRs #258-#261: establish the implementation interface, move
-   Digits declaration construction into `benchmark.py`, route observation
-   generation through the loader, add shared benchmark-root discovery, and make
-   local result materialization and CLI benchmark selection use
-   implementation-owned benchmark manifests.
-2. Continue replacing file-system benchmark discovery that treats `manifest`
+1. Continue replacing file-system benchmark discovery that treats `manifest`
    documents as runtime authority. Console data and protocol authority scans
    should ask benchmark implementations for manifest/reference records where
    they consume benchmark behavior, while exported artifact indexes may still
    inspect JSON files as artifacts.
-3. Tighten the sample-generation protocol boundary. Because benchmarks now own
+2. Tighten the sample-generation protocol boundary. Because benchmarks now own
    sample generation, `src/leibniz/` should stop carrying field-specific
    machinery whose only purpose is constructing image-like observations. Core
    code should define the generic sample/result interfaces, typed tensor-like
@@ -181,7 +158,7 @@ Migration sequence:
    that every benchmark must satisfy. Benchmark implementations should return
    generic protocol objects, such as typed tensors or other benchmark-declared
    sample payloads, rather than relying on core image-construction helpers.
-4. Retire core image-construction machinery once Digits no longer needs it as a
+3. Retire core image-construction machinery once Digits no longer needs it as a
    shared runtime dependency. The likely removal surface includes genericized
    or benchmark-owned replacements for observation formation, component-mark
    rasterization, field-specific geometry helpers, and any source-layer code
@@ -189,7 +166,7 @@ Migration sequence:
    truly cross-benchmark protocol concepts, such as typed payload shape,
    complexity class declarations, reproducibility identifiers, sample ids,
    accepted events, scoring evidence, and resource measurements.
-5. Generalize complexity/curriculum contracts for non-image benchmarks. Chess is
+4. Generalize complexity/curriculum contracts for non-image benchmarks. Chess is
    the next benchmark to add, so the common interface should not assume spatial
    fields, materialized canvases, affine nuisance transforms, or finite rendered
    component vocabularies. Core should ask benchmarks for benchmark-independent
@@ -197,40 +174,44 @@ Migration sequence:
    classes, curriculum frontier/gating behavior, validation sources, and score
    evidence. Digits' canvas/state-complexity curriculum and Chess' position or
    game-state complexity should both fit through the same clean protocol.
-6. Define external validation source interfaces. A benchmark implementation
+5. Define external validation source interfaces. A benchmark implementation
    should be able to declare validation sources such as MNIST and return
    core-defined validation datasets/samples after download or local fixture
    loading. Source records should include source id, benchmark id, outcome
    mapping, split/version, checksum or content digest, license/citation
    metadata when available, parser/adaptation identity, sample count, payload
    type, complexity annotations when applicable, and scoring mechanic.
-7. Add validation result evidence independent of Absolute and Relative benchmark
+6. Add validation result evidence independent of Absolute and Relative benchmark
    scores. The first implementation can evaluate a checkpoint on MNIST and
    record accepted-mass and accuracy diagnostics, but the design should allow a
    validation suite score to be generated from a weighted or otherwise declared
    aggregate over multiple validation sources.
-8. Add validation view materialization and console presentation after the
+7. Add validation view materialization and console presentation after the
    durable evidence contract is clear. Validation should be a separate score
    frame from Absolute and Relative unless a later PR explicitly defines a
    combined frontier frame.
-9. Once benchmark implementations are authoritative, remove hand-authored
+8. Once benchmark implementations are authoritative, remove hand-authored
    benchmark JSON manifest loading from core evaluation paths. Keep JSON export
    commands only where useful for protocol inspection, publication, or backwards
    comparison during the unstable pre-release period.
 
 Reasonable next PRs:
 
-- Discovery PR: replace remaining production manifest-file benchmark discovery
-  in console data and protocol authority paths with benchmark implementation
-  discovery, without weakening exported artifact indexing or declaration
-  cross-checks.
+- Console benchmark-task PR: in `src/leibniz/console/data.py`, build
+  `benchmark_tasks` by discovering packaged benchmark roots with
+  `discover_benchmark_roots(...)` and loading each root's implementation;
+  keep artifact-index entries for exported JSON files, but do not require
+  `manifest.json`, `latent_factors.json`, `materialization.json`, and
+  `observation_formation.json` before generating console benchmark previews.
+- Protocol authority artifact-scope PR: rename protocol-authority tests and
+  helper comments around committed benchmark declarations so they state that
+  `src/leibniz/protocol_authority.py` scans exported JSON protocol artifacts,
+  not runtime benchmark roots; add a regression test that a `benchmark.py`-only
+  benchmark root is not required for artifact scanning.
 - Sample payload boundary PR: define the core typed sample payload protocol and
-  migrate Digits generation to return that protocol object explicitly. This PR
-  should identify which current image-construction modules can become
-  benchmark-owned or be deleted.
-- Core image-machinery removal PR: remove from `src/` the code that exists only
-  to construct synthetic images once the Digits implementation owns that
-  behavior. Do not preserve compatibility shims for the old formation path.
+  migrate Digits generation to return that protocol object explicitly, with a
+  short removal map for current image-construction modules that should become
+  benchmark-owned or disappear.
 - Complexity contract PR: define benchmark-independent complexity coordinates,
   classes, and curriculum/frontier gate hooks that can cover both Digits and a
   future Chess benchmark without assuming spatial tensors.
@@ -283,60 +264,6 @@ Design constraints for this migration:
 
 ## Completed Sprint: Source Layer Consolidation
 
-An audit of `src/leibniz/` identified four categories of accretion addressed
-across six PRs. None changed protocol semantics; all improved internal
-consistency and removed silent duplication that makes future contract changes
-harder to reason about.
-
-**PR A — ✓ #239 — Remove `contract_artifacts` package.** Removed the
-`contract_artifacts/` package and its bundled JSON contract document. Replaced
-the `record_specs_from_package_contract` call in `submission_registries` with
-inline `RecordSpec` definitions. Removed `record_specs_from_package_contract`
-from `records.py` and `record_contract_set_from_package` from
-`record_contracts.py` entirely, as `submission_registries` was their only caller.
-
-**PR B — ✓ #242 — Consolidate per-module field-extraction helpers into `RecordExtractor`.**
-Removed ~150 private `_as_*` / `_optional_*` helpers from 28 modules (net −674
-lines). `RecordExtractor` gained eight new methods: `non_empty_string`,
-`optional_string`, `positive_integer`, `optional_integer`, `float`,
-`finite_float`, `optional_float`, `optional_mapping`. Each module now holds a
-single `_extract = RecordExtractor(error_type=FooValidationError)` instance. Four
-helpers with genuinely different input semantics are intentionally kept in
-`local_results.py` and `submissions.py`. A policy test enforces no new copies.
-
-**PR C — ✓ #240 — Consolidate reference sort and duplicate helpers into
-`artifacts.py`.** `reference_sort_key`, `first_duplicate_reference`, and
-`first_duplicate` were each defined identically across up to eight modules.
-The canonical definitions now live in `artifacts.py` and are exported from its
-public surface. `model_inspection` and `authority_indexes` had divergent return
-types; both were unified to the canonical `str | None` ContentDigest form with
-no test relying on the previous return values.
-
-**PR D — ✓ #241 — Consolidate all PyTorch dependence into `tensor_runtime.py`.**
-All direct `torch` usage moved out of `model_operators.py`, `benchmark_runner.py`,
-and `formation_timing.py` into `tensor_runtime.py`. Added twelve new public
-functions to `tensor_runtime` covering architecture building, optimizer/scheduler
-construction, tensor creation, seeding, and synchronization. Renamed
-`torch_module` → `sequential_module` and `torch_operation_modules` →
-`operation_modules` on `ExecutableModelOperator`. Policy test upgraded to a
-`\btorch` substring scan so torch-prefixed identifiers outside `tensor_runtime.py`
-also fail CI.
-
-**PR E — ✓ #243 — Deduplicate observation-formation geometry helpers between
-`observation_formation.py` and `tensor_runtime.py`.** Removed five duplicate
-definitions from `tensor_runtime.py`; `observation_formation.py` is now the
-sole canonical home. The `_SpatialAffineCoordinate` wrapper was removed in
-favour of the flat `_VariationCoordinate(sequence_index, matrix)` design from
-`tensor_runtime.py`, with `coordinate_system` validated at parse time. The six
-shared items (`AffineMatrix2D`, `VariationCoordinate`, `affine_translation`,
-`linear_affine_matrix`, `sequence_center`, `sequence_relative_translation`)
-were made non-private and added to `__all__` so pyright strict-mode and the
-surface policy test both pass.
-
-**PR F — ✓ #244 — Retire `selection.py` and its tests.** `selection.py` had
-no `src/` importer and no CLI surface after PR #238 removed the local
-architecture-proposal loop. It was reachable only through tests. Retired with
-explicit rationale. Later result-bundle cleanup removed the remaining
-proposal/publication path entirely.
-
-Sequencing: all six PRs (A–F) complete. Sprint closed.
+Closed in PRs #239-#244: source-layer cleanup consolidated duplicate helpers,
+centralized runtime dependencies, and retired unused proposal-era code without
+changing protocol semantics.

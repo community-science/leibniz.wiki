@@ -222,6 +222,16 @@ Absolute or Relative evidence was produced and the selected benchmark views are
 already present. Existing local result checkouts that predate this contract
 should be regenerated rather than supported through fallback paths.
 
+PR #258 started the Python benchmark implementation migration. `src/leibniz/`
+now defines `BenchmarkImplementation`, a benchmark implementation loader, and a
+transitional declaration-backed implementation. Benchmark roots may expose a
+single `benchmark.py` entry point, and Digits now has one that delegates to the
+existing declaration documents. `load_observation_generator` loads through the
+implementation interface, so future work can move behavior behind
+`benchmark.py` without changing benchmark runner call sites. Repository policy
+allows only the exact `benchmark.py` entry point under benchmark roots; other
+benchmark-root Python files remain rejected.
+
 A follow-up PR should improve the training-process estimate of benchmark score.
 The current estimate is a validation-loss proxy and can materially overstate
 the later accepted Absolute Score; it should either be calibrated against the
@@ -271,22 +281,23 @@ End state:
 
 Migration sequence:
 
-1. Add core benchmark implementation protocols/classes in `src/leibniz/`.
-   Start with the existing generated-observation surface:
-   benchmark identity, outcome space, observation generator, base complexity,
-   evaluation curriculum, and sample batch generation. Keep the interface typed
-   and narrow enough that Digits can implement it without changing behavior.
-2. Add a benchmark implementation loader for benchmark roots. The loader should
-   discover `benchmark.py`, instantiate the benchmark implementation, and run
-   explicit runtime validation that the implementation exposes the required
-   core-defined objects. Existing `load_observation_generator(benchmark_root)`
-   callers should move behind this loader.
-3. Migrate Digits to `src/leibniz/benchmarks/digits/benchmark.py` while keeping
-   the existing JSON files generated or cross-checked. During this stage, tests
-   should prove that the Python implementation and the exported JSON artifacts
-   agree, but the Python implementation should become the path used by training
-   and evaluation.
-4. Introduce external validation source interfaces. A benchmark implementation
+1. Completed in PR #258: add core benchmark implementation protocols/classes in
+   `src/leibniz/`, add a benchmark implementation loader for benchmark roots,
+   allow `benchmark.py` as the benchmark implementation entry point, and route
+   `load_observation_generator(benchmark_root)` through the loader.
+2. Move Digits' generated-observation declarations into Python-owned
+   construction. `src/leibniz/benchmarks/digits/benchmark.py` should directly
+   construct or return the benchmark manifest, latent-factor declaration,
+   materialization declaration, observation formation declaration, and
+   observation generator. Existing JSON documents should become exported
+   artifacts cross-checked against the Python implementation, not the source
+   read by training/evaluation.
+3. Replace file-system benchmark discovery that looks for `manifest` documents
+   with implementation discovery. CLI benchmark selection, console artifact
+   indexing, local result materialization, and protocol authority scans should
+   ask benchmark implementations for their manifest/reference records rather
+   than walking hand-authored manifest files as authority.
+4. Define external validation source interfaces. A benchmark implementation
    should be able to declare validation sources such as MNIST and return
    core-defined validation datasets/samples after download or local fixture
    loading. Source records should include source id, benchmark id, outcome
@@ -298,10 +309,31 @@ Migration sequence:
    record accepted-mass and accuracy diagnostics, but the design should allow a
    validation suite score to be generated from a weighted or otherwise declared
    aggregate over multiple validation sources.
-6. Once benchmark implementations are authoritative, remove hand-authored
+6. Add validation view materialization and console presentation after the
+   durable evidence contract is clear. Validation should be a separate score
+   frame from Absolute and Relative unless a later PR explicitly defines a
+   combined frontier frame.
+7. Once benchmark implementations are authoritative, remove hand-authored
    benchmark JSON manifest loading from core evaluation paths. Keep JSON export
    commands only where useful for protocol inspection, publication, or backwards
    comparison during the unstable pre-release period.
+
+Reasonable next PRs:
+
+- Digits implementation PR: make `digits/benchmark.py` construct the current
+  Digits declarations directly and add cross-check tests proving exported JSON
+  records match the Python implementation.
+- Discovery PR: replace manifest-file benchmark discovery in CLI, local result
+  materialization, and console data with benchmark implementation discovery.
+- Validation contract PR: add `ValidationSource`, validation samples/datasets,
+  validation result bundles, and a local fixture-backed source so the contract
+  is testable without network access.
+- MNIST PR: implement MNIST as a Digits validation source with download/cache,
+  checksum verification, parsing, label mapping to `digit-*` outcomes, field
+  adaptation, accepted-mass scoring, and accuracy diagnostics.
+- Validation aggregation PR: define validation suites and weighted or otherwise
+  declared multi-source aggregation after at least one real source and one
+  fixture source exist.
 
 Design constraints for this migration:
 

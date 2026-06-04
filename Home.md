@@ -87,11 +87,11 @@ Constraints to preserve:
 Immediate next steps:
 
 - Make the Digits data generator a first-class benchmark-definition surface:
-  define the core sample schema and shape-aware generation boundary that can be
-  used directly for scientific work and also consumed by training, evaluation,
-  and console preview paths; make Digits produce device-native scalar, vector,
-  or tensor-shaped outputs through that surface; and remove Digits
-  image-formation assumptions from core sample generation paths.
+  define a single shape-aware sample-set object returned by reusable data
+  generators and consumed directly by training, evaluation, and console preview
+  paths; make Digits produce device-native scalar, vector, or tensor-shaped
+  outputs through that surface; and remove Digits image-formation assumptions
+  from core sample generation paths.
 - Generalize benchmark complexity/curriculum calculation with a small non-image
   benchmark pressure test so the next interface does not encode Digits canvas
   assumptions.
@@ -155,13 +155,14 @@ Migration sequence:
 1. Tighten the data-generator protocol boundary. Because benchmark definitions
    are composed from stand-alone surfaces, `src/leibniz/` should stop carrying
    field-specific machinery whose only purpose is constructing image-like
-   observations. Core code should define the control-path schema for payload
-   type, requested output shape or structure, outcomes, complexity metadata,
-   reproducibility identity, and evidence records. The Digits data generator
-   should expose a hot-path sample generation operation that can be used
-   directly or by benchmark runners, returning scalar, vectorized, or
-   tensor-shaped device-native payloads, labels, and compact metadata without
-   forcing per-sample Python objects through training.
+   observations. Core code should define one returned sample-set object that
+   carries payload type, requested output shape or structure, outcomes,
+   complexity metadata, reproducibility identity, and evidence-ready metadata.
+   The Digits data generator should expose a hot-path sample generation
+   operation that can be used directly or by benchmark runners, returning that
+   object with scalar, vectorized, or tensor-shaped device-native payloads,
+   labels, and compact metadata without forcing per-sample Python objects
+   through training.
 2. Retire core image-construction machinery once Digits no longer needs it as a
    shared runtime dependency. The likely removal surface includes genericized
    or benchmark-owned replacements for observation formation, component-mark
@@ -201,12 +202,12 @@ Migration sequence:
 
 Reasonable next PRs:
 
-- First-class Digits generator PR: define the core sample schema and
-  shape-aware generation contract for reusable data generators; migrate Digits
-  generation to a first-class surface that returns device-native scalar, vector,
-  or tensor-shaped outputs; have training, evaluation, and console previews
-  consume that generator surface; and add tests proving core sample generation
-  no longer reaches into Digits-specific formation details.
+- First-class Digits generator PR: define the core shape-aware sample-set object
+  returned by reusable data generators; migrate Digits generation to a
+  first-class surface that returns that object with device-native scalar,
+  vector, or tensor-shaped outputs; have training, evaluation, and console
+  previews consume the same returned object; and add tests proving core sample
+  generation no longer reaches into Digits-specific formation details.
 - Complexity and non-image benchmark PR: define benchmark-independent
   complexity coordinates and curriculum/frontier hooks, then add a minimal
   fixture-backed Chess implementation to prove the API does not assume spatial
@@ -239,10 +240,15 @@ Design constraints for this migration:
   should not know how to draw Digits images, parse MNIST pixels, or build Chess
   positions except through generic typed sample/evidence interfaces.
 - The hot path must be shape-aware and vectorization-friendly. Core may define
-  schemas, evidence records, and serialization funnels, but training and
-  evaluation should be able to request many samples at once and consume
+  evidence records and serialization funnels, but training and evaluation
+  should be able to request many samples at once and consume
   implementation-produced device-native outputs without materializing a Python
   object per sample.
+- Avoid redundant data-description APIs. If a generator returns a sample-set
+  object, that object should be the source for payload shape, dtype, outcome,
+  complexity, and metadata facts; any schema or description view should be
+  derived from it or from generator capabilities, not maintained as a parallel
+  record with duplicate fields.
 - Core benchmark APIs should focus on shared protocol information: outcome
   spaces, sample payload typing, complexity coordinates/classes, curriculum or
   evaluation gates, reproducibility metadata, resource measurements, and

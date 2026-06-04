@@ -337,6 +337,12 @@ Reasonable next PRs:
 
 Design constraints for this migration:
 
+- The user-facing benchmark implementation protocol must be extremely clean,
+  elegant, and intuitive. `benchmark.py` is the part of the codebase benchmark
+  authors and reviewers are most likely to read, so the public API should be
+  small, explicit, unsurprising, and straightforward to implement. Avoid clever
+  registration magic, sprawling inheritance hierarchies, implicit global state,
+  or boilerplate-heavy patterns that obscure what a benchmark does.
 - Do not make MNIST a special core case. MNIST should be the first external
   validation source implemented by the Digits benchmark package.
 - Do not let arbitrary benchmark Python silently define durable evidence shape.

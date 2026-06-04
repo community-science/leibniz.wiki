@@ -212,11 +212,33 @@ summary fields for Bradley-Terry ratings. The durable competition bundle format
 is unchanged; replacing embedded evaluation bundles with references remains a
 larger protocol cleanup if storage and serialization costs continue to matter.
 
+PR #257 made measured inference compute mandatory for accepted benchmark
+evidence. Absolute evaluation bundles must record measured
+`max_inference_compute`, Relative competition bundles must record measured
+per-side inference compute, and local result materialization no longer
+reconstructs inference compute from legacy evaluation batches. No-op
+`benchmark evaluate` runs now skip benchmark view rematerialization when no new
+Absolute or Relative evidence was produced and the selected benchmark views are
+already present. Existing local result checkouts that predate this contract
+should be regenerated rather than supported through fallback paths.
+
 A follow-up PR should improve the training-process estimate of benchmark score.
 The current estimate is a validation-loss proxy and can materially overstate
 the later accepted Absolute Score; it should either be calibrated against the
 benchmark scoring recipe or kept out of score-frame presentation until measured
 under the evaluation contract.
+
+Potential next steps for evaluation performance:
+
+- Replace embedded accepted evaluation bundles inside Relative competition
+  bundles with digest/path references once the reference contract is clear, so
+  each competition does not duplicate large Absolute evidence.
+- Keep profiling no-op evaluation on clean result checkouts; the remaining
+  fixed cost should come from accepted evidence discovery, summary parsing,
+  Bradley-Terry fitting, and view transport rather than legacy recomputation.
+- Consider making result view materialization more incremental after the
+  durable evidence format stabilizes, but do not add caches or compatibility
+  layers that allow unmeasured accepted evidence onto plots.
 
 ## Completed Sprint: Source Layer Consolidation
 

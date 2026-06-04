@@ -240,6 +240,85 @@ Potential next steps for evaluation performance:
   durable evidence format stabilizes, but do not add caches or compatibility
   layers that allow unmeasured accepted evidence onto plots.
 
+## Proposed Migration: Python Benchmark Implementations
+
+The next benchmark architecture direction is to stop treating JSON-backed
+manifests as the benchmark source of truth. Real-world validation sources such
+as MNIST require benchmark-owned Python code for download, integrity checking,
+parsing, label mapping, tensor adaptation, and potentially multi-source
+validation scoring. `src/leibniz/` should therefore define the class/protocol
+interfaces that each benchmark implementation must satisfy, while each
+benchmark package provides a `benchmark.py` implementation as its authoritative
+definition.
+
+End state:
+
+- `src/leibniz/` owns typed benchmark implementation interfaces, validation
+  source/result record types, durable evidence validation, and generic
+  evaluator/materializer machinery.
+- Each benchmark root is an executable benchmark package. Its `benchmark.py`
+  file is the source of truth for the benchmark manifest, outcome space,
+  observation generation, evaluation curriculum, external validation sources,
+  data loading, parsing, adaptation, and benchmark-owned scoring hooks.
+- JSON documents for benchmark manifests, materialization declarations,
+  observation formation, and validation source declarations become generated or
+  exported protocol artifacts, not hand-authored authority. They may remain as
+  durable evidence payloads or compatibility outputs during the migration, but
+  source behavior should be derived from the Python benchmark implementation.
+- Durable result evidence remains plain protocol records. Python code produces
+  and validates evidence; accepted evidence must not depend on importing a
+  private local benchmark implementation to be inspected later.
+
+Migration sequence:
+
+1. Add core benchmark implementation protocols/classes in `src/leibniz/`.
+   Start with the existing generated-observation surface:
+   benchmark identity, outcome space, observation generator, base complexity,
+   evaluation curriculum, and sample batch generation. Keep the interface typed
+   and narrow enough that Digits can implement it without changing behavior.
+2. Add a benchmark implementation loader for benchmark roots. The loader should
+   discover `benchmark.py`, instantiate the benchmark implementation, and run
+   explicit runtime validation that the implementation exposes the required
+   core-defined objects. Existing `load_observation_generator(benchmark_root)`
+   callers should move behind this loader.
+3. Migrate Digits to `src/leibniz/benchmarks/digits/benchmark.py` while keeping
+   the existing JSON files generated or cross-checked. During this stage, tests
+   should prove that the Python implementation and the exported JSON artifacts
+   agree, but the Python implementation should become the path used by training
+   and evaluation.
+4. Introduce external validation source interfaces. A benchmark implementation
+   should be able to declare validation sources such as MNIST and return
+   core-defined validation datasets/samples after download or local fixture
+   loading. Source records should include source id, benchmark id, outcome
+   mapping, split/version, checksum or content digest, license/citation
+   metadata when available, parser/adaptation identity, sample count, and
+   scoring mechanic.
+5. Add validation result evidence independent of Absolute and Relative benchmark
+   scores. The first implementation can evaluate a checkpoint on MNIST and
+   record accepted-mass and accuracy diagnostics, but the design should allow a
+   validation suite score to be generated from a weighted or otherwise declared
+   aggregate over multiple validation sources.
+6. Once benchmark implementations are authoritative, remove hand-authored
+   benchmark JSON manifest loading from core evaluation paths. Keep JSON export
+   commands only where useful for protocol inspection, publication, or backwards
+   comparison during the unstable pre-release period.
+
+Design constraints for this migration:
+
+- Do not make MNIST a special core case. MNIST should be the first external
+  validation source implemented by the Digits benchmark package.
+- Do not let arbitrary benchmark Python silently define durable evidence shape.
+  Benchmark implementations may load and adapt data, but they must return
+  core-defined validation/evaluation objects and records.
+- Downloaded or parsed real-world data must be reproducible: declare source,
+  version/split, digest/checksum, and parser/adaptation identity.
+- Validation scores should not affect Absolute or Relative frontier status
+  unless a new score frame is explicitly defined.
+- Avoid compatibility layers for old JSON-authoritative benchmark behavior once
+  a benchmark has migrated. During transition, cross-check generated JSON
+  against Python implementations instead of treating both as independent
+  sources of truth.
+
 ## Completed Sprint: Source Layer Consolidation
 
 An audit of `src/leibniz/` identified four categories of accretion addressed

@@ -176,13 +176,24 @@ views under `results/views/<benchmark>/benchmark_results.json`.
 state, with `--no-push` as the local-only opt out. The old separate result
 command surface and flat view path should not be reintroduced.
 
-Current follow-up: replace the current first-pass relative competition
-rating projection with a more stable batch ranking structure over stored
-competition evidence. Prefer a deterministic Bradley-Terry/Elo-like fit from
-the pairwise competition table, with an explicit path toward sample/opponent
-counts, provisional status, and rating uncertainty. The current relative view
-should remain understood as a harness validation step, not the final
-competition ranking contract.
+PR #254 replaced the first-pass Relative score projection with a deterministic
+batch Bradley-Terry fit over stored pairwise competition evidence. Relative
+ratings are now derived from accepted competition bundles, aggregate reversed
+pairs deterministically, expose evidence counts, provisional status, and
+approximate uncertainty, and drive confidence-gated frontier completion:
+`benchmark evaluate` should keep scheduling competitions until every Relative
+frontier point is confidently frontier relative to its nearest competitors.
+Evaluation sample count is part of the recipe, not a user-facing option.
+
+PR #254 also tightened benchmark result materialization and console axes.
+Result records store repository-relative paths, model cost is presented as
+Model Size in bytes, parameter-count fields are removed from materialized
+benchmark views, inference compute is the measured maximum FLOPs over actual
+evaluation batches, and the three horizontal selectors are Model Size,
+Inference Compute, and Training Compute. Cost axes use base-10 log ticks with
+a default maximum of `10^10` that expands to fit measurements. Vertical
+selectors are Absolute Score and Relative Score; Relative Score defaults to
+`[0, 2000]` and expands with headroom when observed ratings exceed that range.
 
 ## Completed Sprint: Source Layer Consolidation
 

@@ -240,11 +240,37 @@ documents remain checked artifacts, but Digits no longer reads them as runtime
 authority. This is the first concrete benchmark on the intended path where
 `benchmark.py` is the readable source of truth.
 
-A follow-up PR should improve the training-process estimate of benchmark score.
-The current estimate is a validation-loss proxy and can materially overstate
-the later accepted Absolute Score; it should either be calibrated against the
-benchmark scoring recipe or kept out of score-frame presentation until measured
-under the evaluation contract.
+PR #260 moved local benchmark result materialization onto the benchmark
+implementation boundary for packaged benchmark identity. Result view
+materialization now discovers packaged benchmark manifests by loading benchmark
+roots through `load_benchmark_implementation(...)` and reading
+`benchmark_manifest`, with `benchmark.py` as the primary benchmark-root signal
+and `manifest.json` retained only as the transitional declaration-backed signal.
+Do not reintroduce generic runtime or result-materialization paths that scan
+packaged benchmark declaration JSON as authority when an implementation entry
+point exists.
+
+Potential next steps for the benchmark implementation migration:
+
+- Move remaining benchmark-owned runtime decisions out of generic runner and
+  result code when the decision can be expressed as a method or record produced
+  by `BenchmarkImplementation`; keep generic layers responsible for orchestration
+  and validation, not Digits-specific policy.
+- Review direct reads of packaged benchmark JSON and distinguish exported
+  artifact/index checks from runtime authority. Exported declaration documents
+  should remain inspectable artifacts, but production behavior should prefer
+  `benchmark.py` where the implementation boundary exists.
+- Consider adding implementation-owned accessors for benchmark preview/showcase
+  data only when a real runtime caller needs them. Do not add placeholder public
+  methods simply to make all benchmark-root files reachable through Python.
+
+Potential next steps for benchmark result semantics:
+
+- Improve the training-process estimate of benchmark score. The current
+  estimate is a validation-loss proxy and can materially overstate the later
+  accepted Absolute Score; it should either be calibrated against the benchmark
+  scoring recipe or kept out of score-frame presentation until measured under
+  the evaluation contract.
 
 Potential next steps for evaluation performance:
 

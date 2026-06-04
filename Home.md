@@ -195,6 +195,15 @@ a default maximum of `10^10` that expands to fit measurements. Vertical
 selectors are Absolute Score and Relative Score; Relative Score defaults to
 `[0, 2000]` and expands with headroom when observed ratings exceed that range.
 
+PR #255 stabilized local benchmark queue processing and frontier presentation.
+Discovered pending training manifests are claimed before run planning by moving
+them to `completed/`, so durable training summaries do not point back into the
+transient pending queue. Tentative training estimates remain diagnostics, while
+accepted evaluation records replace matching tentative plot points once
+available. The benchmark performance plot renders true frontier points above
+overlapping non-frontier measurements, and the table below the plot lists only
+the active frontier for the selected cost and score axes.
+
 ## Completed Sprint: Source Layer Consolidation
 
 An audit of `src/leibniz/` identified four categories of accretion addressed

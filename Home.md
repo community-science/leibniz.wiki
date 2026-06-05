@@ -67,7 +67,13 @@ implementation, leaving shared observation-generation code focused on
 cross-benchmark records and transport concepts. PR #268 simplified the Digits
 generator path in the single-file benchmark implementation by removing
 formation-batch staging, collapsing migration wrappers, and replacing repeated
-component-constructor boilerplate with an in-file stroke catalog.
+component-constructor boilerplate with an in-file stroke catalog. PR #269 is
+the active state-space-cardinality PR: it moves runner requests to
+benchmark-owned target `log2_state_space_size` slices, starts the core
+state-space measure at `N=1`, makes Digits realize finite requested state
+counts with active low-cardinality digit prefixes and finite affine grids, and
+removes runner-owned Digits canvas/discriminability heuristics from the
+score-bearing path.
 
 Target architecture:
 
@@ -125,29 +131,30 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Continue the Digits single-file readability pass after PR #268, but do it
-   by clarifying concepts rather than chasing raw line count. Keep
-   `benchmark.py` as the only Digits benchmark source file and make the top
-   half read like the benchmark: digit image formation at a chosen
-   state-space complexity, affine variation acceptance, canvas resolution
-   policy, preview rendering, and tensor-batch acceleration should be clearly
-   named in-file responsibilities. Avoid opaque encodings or mini-languages for
-   the stroke catalog merely to reduce lines; the scientific model must remain
-   inspectable.
-2. Move remaining benchmark-specific curriculum mechanics behind benchmark
-   generators. Update runner/evaluation code so it requests a
-   benchmark-declared state-space measure plus a log2-scaled interval and
-   sample shape from a generator; the runner must not request component,
-   resolution, nuisance, variation, field-generation, latent-state count, or
-   Digits-specific mechanics directly.
-3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+1. Merge PR #269 if review remains satisfied. Treat it as the state-space
+   contract PR, not as the final training-curriculum PR.
+2. Tighten the training curriculum so frontier advancement requires
+   score-bearing competence, not only validation-loss convergence or plateau
+   behavior. Local CPU runs during PR #269 showed that a very small pooling
+   model can advance through many rungs while its tentative accepted-mass proxy
+   is near random; that is a curriculum problem to fix directly.
+3. Rework training checkpoint selection and progress-summary score reporting so
+   the selected checkpoint and tentative score track the best score-bearing
+   model state under the training/evaluation contract. Until that is calibrated
+   against actual evaluation scoring, tentative training score should remain
+   diagnostic rather than accepted benchmark evidence.
+4. Improve local training throughput where it actually spends time. Live CPU
+   runs show batch construction and tensor/materialization assembly dominate
+   wall-clock cost for both tiny pooling and larger convnet fixtures; model
+   math is not currently the main absolute coefficient.
+5. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
    assumptions from runner, result materialization, and console code. The PR
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
-4. Rename or split `src/leibniz/observation_generation.py` only after the
+6. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is now
    broader than the remaining contents, but a rename should follow the stable
    concepts that emerge from the generator cleanup rather than introduce churn

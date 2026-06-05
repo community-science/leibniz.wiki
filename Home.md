@@ -57,17 +57,21 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#270 moved benchmark authority into Python
+Recent progress: PRs #258-#271 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
-and exposed Digits' realized state-space curriculum in the console.
+exposed Digits' realized state-space curriculum in the console, and moved
+tensor-backed training onto the single generator call surface.
 
 Current state: the state-space contract is in `main`, including unexpressible
 lower ranges as free competence in the score integral and above-chance measured
-competence as the requirement to advance past an expressible rung. Profiling
-during PR #270 showed that local Digits training spends almost all wall time in
-sample/object construction and tensor batch assembly, not model math. The next
-active work should make the ordinary generator interface produce an efficient
-hot path without introducing a second public generation API.
+competence as the requirement to advance past an expressible rung. PR #271
+removed the separate tensor-batch API: the trainer now requests metadata-free
+tensors through `Generator.__call__`, while evidence and console previews can
+still request inspectable metadata from the same surface. The pooling fixture
+training run improved to about 6% of the calibrated MPS roofline, but the
+remaining bottleneck is still generator-side Python work: per-batch component
+index sampling, transform index sampling, field tensor gathering, and target
+tensor construction dominate model math.
 
 Target architecture:
 
@@ -122,27 +126,37 @@ Constraints to preserve:
   `leibniz benchmark evaluate`, and `leibniz benchmark publish`. Do not
   reintroduce the old proposal/publication/federation path or the flat result
   view path.
+- The console must continue to monitor in-progress training from compact
+  progress summaries and materialized views. It must not watch every raw model
+  checkpoint artifact or duplicate benchmark execution logic in browser code.
 
 Immediate PR sequence:
 
-1. Make Digits training consume generator-produced tensor batches without
-   constructing one inspectable Python sample record per training example.
-   Keep `Generator.__call__` as the public surface and keep inspectable sample
-   records available for previews/evidence, but make the default benchmark
-   trainer path reuse finite rung state tensors or otherwise gather
-   device-native batches directly from the same generator semantics. Add a
-   focused timing/profiling assertion or diagnostic that shows batch
-   construction no longer dominates the tiny pooling fixture.
+1. Make Digits metadata-free generation tensor-native inside
+   `Generator.__call__`. Replace Python-list construction for component
+   indices, transform indices, field gather indices, and one-hot target rows
+   with runtime tensor operations or cached runtime tensors. Keep the public
+   API unchanged: the benchmark runner still calls
+   `generator(..., include_metadata=False, runtime=..., outcome_ids=...)`, and
+   console/evidence code still requests inspectable metadata from the same
+   generator. Verify with the pooling fixture that
+   `training_formation_generation.target_tensor` and
+   `training_formation_generation.field_tensor_gather` no longer dominate the
+   training profile, and report the new calibrated roofline fraction.
 2. Rework training checkpoint selection and progress-summary score reporting so
    the selected checkpoint and tentative score track the best score-bearing
    model state under the training/evaluation contract. Tentative training score
    should remain diagnostic unless it is measured under the evaluation
    contract, and the console should make local training estimates visibly
    distinct from accepted Absolute or Relative scores.
-3. Review evaluation curriculum behavior against the state-space contract.
-   Evaluation should probe enough planned rungs to identify the last
-   score-bearing frontier, should treat unexpressible lower ranges consistently
-   with the score integral, and should expose uncertainty or confidence only
+3. Review evaluation curriculum behavior against the state-space contract using
+   the evaluated pooling-fixture run as the first target. Evaluation should not
+   report a clean-looking accepted score when the measurement distribution is
+   only barely above chance on average; the view should expose enough
+   measurement evidence or uncertainty to make weak frontier performance
+   obvious. Evaluation should also probe enough planned rungs to identify the
+   last score-bearing frontier, should treat unexpressible lower ranges
+   consistently with the score integral, and should expose confidence only
    through accepted evaluation evidence rather than training-progress
    heuristics.
 4. Add a non-Digits fixture benchmark that exercises the same log2-scaled

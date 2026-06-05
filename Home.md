@@ -57,7 +57,7 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#268 establish implementation-owned benchmark
+Recent progress: PRs #258-#269 establish implementation-owned benchmark
 manifests, callable Digits and Chess generators, state-space-measure sample
 requests, non-image sample support, and Python-owned benchmark declarations
 without hand-authored benchmark JSON authority. PR #267 also moved
@@ -67,13 +67,14 @@ implementation, leaving shared observation-generation code focused on
 cross-benchmark records and transport concepts. PR #268 simplified the Digits
 generator path in the single-file benchmark implementation by removing
 formation-batch staging, collapsing migration wrappers, and replacing repeated
-component-constructor boilerplate with an in-file stroke catalog. PR #269 is
-the active state-space-cardinality PR: it moves runner requests to
+component-constructor boilerplate with an in-file stroke catalog. PR #269 moved
+runner requests to
 benchmark-owned target `log2_state_space_size` slices, starts the core
 state-space measure at `N=1`, makes Digits realize finite requested state
 counts with active low-cardinality digit prefixes and finite affine grids, and
 removes runner-owned Digits canvas/discriminability heuristics from the
-score-bearing path.
+score-bearing path. The state-space contract is now in `main`; the next active
+work should improve how training and evaluation use that contract.
 
 Target architecture:
 
@@ -131,22 +132,32 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Merge PR #269 if review remains satisfied. Treat it as the state-space
-   contract PR, not as the final training-curriculum PR.
-2. Tighten the training curriculum so frontier advancement requires
+1. Tighten the training curriculum so frontier advancement requires
    score-bearing competence, not only validation-loss convergence or plateau
    behavior. Local CPU runs during PR #269 showed that a very small pooling
    model can advance through many rungs while its tentative accepted-mass proxy
-   is near random; that is a curriculum problem to fix directly.
-3. Rework training checkpoint selection and progress-summary score reporting so
+   is near random and its validation loss remains close to random 10-way
+   classification. Advancement should be tied to the same competence concept
+   that gives score-bearing credit, with explicit handling for low-cardinality
+   rungs and later-rung forgetting.
+2. Rework training checkpoint selection and progress-summary score reporting so
    the selected checkpoint and tentative score track the best score-bearing
    model state under the training/evaluation contract. Until that is calibrated
    against actual evaluation scoring, tentative training score should remain
-   diagnostic rather than accepted benchmark evidence.
-4. Improve local training throughput where it actually spends time. Live CPU
+   diagnostic rather than accepted benchmark evidence. The console should make
+   it hard to confuse local training estimates with accepted Absolute or
+   Relative scores.
+3. Improve local training throughput where it actually spends time. Live CPU
    runs show batch construction and tensor/materialization assembly dominate
    wall-clock cost for both tiny pooling and larger convnet fixtures; model
-   math is not currently the main absolute coefficient.
+   math is not currently the main absolute coefficient. The next pass should
+   preserve the ordinary benchmark-owned generator interface while making its
+   hot path produce device-native batches with less Python assembly overhead.
+4. Review evaluation curriculum behavior against the new contract. Evaluation
+   should probe enough planned rungs to identify the last score-bearing
+   frontier, should not stop merely because an early rung is chance-level, and
+   should expose uncertainty or confidence criteria only through accepted
+   evaluation evidence rather than training-progress heuristics.
 5. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only

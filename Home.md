@@ -57,14 +57,17 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#267 establish implementation-owned benchmark
+Recent progress: PRs #258-#268 establish implementation-owned benchmark
 manifests, callable Digits and Chess generators, state-space-measure sample
 requests, non-image sample support, and Python-owned benchmark declarations
 without hand-authored benchmark JSON authority. PR #267 also moved
 Digits-specific image construction, affine acceptance, canvas-fit checks,
 preview generation, and tensor-batch construction behind the Digits benchmark
 implementation, leaving shared observation-generation code focused on
-cross-benchmark records and transport concepts.
+cross-benchmark records and transport concepts. PR #268 simplified the Digits
+generator path in the single-file benchmark implementation by removing
+formation-batch staging, collapsing migration wrappers, and replacing repeated
+component-constructor boilerplate with an in-file stroke catalog.
 
 Target architecture:
 
@@ -104,6 +107,10 @@ Constraints to preserve:
   benchmark-owned contracts. Do not reintroduce trainer-specific resolution
   rules, fixed-shape compatibility shortcuts, or digits-only source logic in
   core protocol layers.
+- Keep Digits as one benchmark file. The right cleanup direction is to make
+  `src/leibniz/benchmarks/digits/benchmark.py` read as a clear benchmark
+  implementation with well-named in-file domain sections/classes, not to split
+  benchmark-owned internals into multiple Python files.
 - Accepted benchmark evidence lives in evaluation and competition bundles.
   Leaderboards, frontiers, and console plots are derived views. Training
   records and checkpoints are local workflow inputs, and tentative training
@@ -118,13 +125,15 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Re-read `src/leibniz/benchmarks/digits/benchmark.py` after PR #267 and
-   aggressively collapse internal transition structure. Remove redundant
-   helper layers, aliases, wrappers, duplicated sample/formation records, and
-   indirect control paths so the Digits `Generator.__call__` path is the
-   inspectable implementation, not a facade over migrated scaffolding. The
-   pass should keep the benchmark-facing surface elegant and should not expose
-   temporary migration helpers as durable API.
+1. Continue the Digits single-file readability pass after PR #268, but do it
+   by clarifying concepts rather than chasing raw line count. Keep
+   `benchmark.py` as the only Digits benchmark source file and make the top
+   half read like the benchmark: digit image formation at a chosen
+   state-space complexity, affine variation acceptance, canvas resolution
+   policy, preview rendering, and tensor-batch acceleration should be clearly
+   named in-file responsibilities. Avoid opaque encodings or mini-languages for
+   the stroke catalog merely to reduce lines; the scientific model must remain
+   inspectable.
 2. Move remaining benchmark-specific curriculum mechanics behind benchmark
    generators. Update runner/evaluation code so it requests a
    benchmark-declared state-space measure plus a log2-scaled interval and

@@ -57,24 +57,17 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#269 establish implementation-owned benchmark
-manifests, callable Digits and Chess generators, state-space-measure sample
-requests, non-image sample support, and Python-owned benchmark declarations
-without hand-authored benchmark JSON authority. PR #267 also moved
-Digits-specific image construction, affine acceptance, canvas-fit checks,
-preview generation, and tensor-batch construction behind the Digits benchmark
-implementation, leaving shared observation-generation code focused on
-cross-benchmark records and transport concepts. PR #268 simplified the Digits
-generator path in the single-file benchmark implementation by removing
-formation-batch staging, collapsing migration wrappers, and replacing repeated
-component-constructor boilerplate with an in-file stroke catalog. PR #269 moved
-runner requests to
-benchmark-owned target `log2_state_space_size` slices, starts the core
-state-space measure at `N=1`, makes Digits realize finite requested state
-counts with active low-cardinality digit prefixes and finite affine grids, and
-removes runner-owned Digits canvas/discriminability heuristics from the
-score-bearing path. The state-space contract is now in `main`; the next active
-work should improve how training and evaluation use that contract.
+Recent progress: PRs #258-#270 moved benchmark authority into Python
+implementations, made runners request benchmark-owned state-space intervals,
+and exposed Digits' realized state-space curriculum in the console.
+
+Current state: the state-space contract is in `main`, including unexpressible
+lower ranges as free competence in the score integral and above-chance measured
+competence as the requirement to advance past an expressible rung. Profiling
+during PR #270 showed that local Digits training spends almost all wall time in
+sample/object construction and tensor batch assembly, not model math. The next
+active work should make the ordinary generator interface produce an efficient
+hot path without introducing a second public generation API.
 
 Target architecture:
 
@@ -132,40 +125,34 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Tighten the training curriculum so frontier advancement requires
-   score-bearing competence, not only validation-loss convergence or plateau
-   behavior. Local CPU runs during PR #269 showed that a very small pooling
-   model can advance through many rungs while its tentative accepted-mass proxy
-   is near random and its validation loss remains close to random 10-way
-   classification. Advancement should be tied to the same competence concept
-   that gives score-bearing credit, with explicit handling for low-cardinality
-   rungs and later-rung forgetting.
+1. Make Digits training consume generator-produced tensor batches without
+   constructing one inspectable Python sample record per training example.
+   Keep `Generator.__call__` as the public surface and keep inspectable sample
+   records available for previews/evidence, but make the default benchmark
+   trainer path reuse finite rung state tensors or otherwise gather
+   device-native batches directly from the same generator semantics. Add a
+   focused timing/profiling assertion or diagnostic that shows batch
+   construction no longer dominates the tiny pooling fixture.
 2. Rework training checkpoint selection and progress-summary score reporting so
    the selected checkpoint and tentative score track the best score-bearing
-   model state under the training/evaluation contract. Until that is calibrated
-   against actual evaluation scoring, tentative training score should remain
-   diagnostic rather than accepted benchmark evidence. The console should make
-   it hard to confuse local training estimates with accepted Absolute or
-   Relative scores.
-3. Improve local training throughput where it actually spends time. Live CPU
-   runs show batch construction and tensor/materialization assembly dominate
-   wall-clock cost for both tiny pooling and larger convnet fixtures; model
-   math is not currently the main absolute coefficient. The next pass should
-   preserve the ordinary benchmark-owned generator interface while making its
-   hot path produce device-native batches with less Python assembly overhead.
-4. Review evaluation curriculum behavior against the new contract. Evaluation
-   should probe enough planned rungs to identify the last score-bearing
-   frontier, should not stop merely because an early rung is chance-level, and
-   should expose uncertainty or confidence criteria only through accepted
-   evaluation evidence rather than training-progress heuristics.
-5. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+   model state under the training/evaluation contract. Tentative training score
+   should remain diagnostic unless it is measured under the evaluation
+   contract, and the console should make local training estimates visibly
+   distinct from accepted Absolute or Relative scores.
+3. Review evaluation curriculum behavior against the state-space contract.
+   Evaluation should probe enough planned rungs to identify the last
+   score-bearing frontier, should treat unexpressible lower ranges consistently
+   with the score integral, and should expose uncertainty or confidence only
+   through accepted evaluation evidence rather than training-progress
+   heuristics.
+4. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
    assumptions from runner, result materialization, and console code. The PR
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
-6. Rename or split `src/leibniz/observation_generation.py` only after the
+5. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is now
    broader than the remaining contents, but a rename should follow the stable
    concepts that emerge from the generator cleanup rather than introduce churn
@@ -241,7 +228,9 @@ Design constraints for the active migration:
 - Unsupported state-space intervals are represented by an empty generated
   sample set, not by runner-side benchmark knowledge. A curriculum can request
   a broad interval and let each benchmark decide whether it can realize any
-  samples in that interval.
+  samples in that interval. Score integrals account for unexpressible lower
+  ranges as full competence up to the first expressible rung, while advancing
+  past an expressible rung still requires measured above-chance competence.
 - Avoid redundant data-description APIs. If a generator returns a sample-set
   object, that object should be the source for requested shape, field
   availability/type, outcome, state-space measure/value, and reproducibility

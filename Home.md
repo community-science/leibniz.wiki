@@ -57,21 +57,29 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#271 moved benchmark authority into Python
+Recent progress: PRs #258-#272 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
-tensor-backed training onto the single generator call surface.
+tensor-backed training onto the single generator call surface. PR #272 made the
+Digits metadata-free training path tensor-native inside `Generator.__call__`
+without adding a second sample generation API.
 
 Current state: the state-space contract is in `main`, including unexpressible
 lower ranges as free competence in the score integral and above-chance measured
 competence as the requirement to advance past an expressible rung. PR #271
 removed the separate tensor-batch API: the trainer now requests metadata-free
 tensors through `Generator.__call__`, while evidence and console previews can
-still request inspectable metadata from the same surface. The pooling fixture
-training run improved to about 6% of the calibrated MPS roofline, but the
-remaining bottleneck is still generator-side Python work: per-batch component
-index sampling, transform index sampling, field tensor gathering, and target
-tensor construction dominate model math.
+still request inspectable metadata from the same surface. PR #272 then moved
+Digits' metadata-free tensor path onto runtime tensors for component index
+sampling, transform index sampling, field gather indices, and target one-hot
+construction. A short CPU pooling-fixture profile reported about 4.69% of the
+calibrated roofline overall, while steady training sample generation was no
+longer the obvious bottleneck: `training_formation_generation` ran at roughly
+300k samples/sec, with `field_tensor_gather` and `target_tensor` each taking
+about 0.00055 seconds over 1,280 samples. Validation generation still showed
+cold state-tensor cache cost, but that should be treated as a secondary
+measurement/performance issue rather than evidence that ordinary training
+sample generation is still dominating.
 
 Target architecture:
 
@@ -132,24 +140,13 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Make Digits metadata-free generation tensor-native inside
-   `Generator.__call__`. Replace Python-list construction for component
-   indices, transform indices, field gather indices, and one-hot target rows
-   with runtime tensor operations or cached runtime tensors. Keep the public
-   API unchanged: the benchmark runner still calls
-   `generator(..., include_metadata=False, runtime=..., outcome_ids=...)`, and
-   console/evidence code still requests inspectable metadata from the same
-   generator. Verify with the pooling fixture that
-   `training_formation_generation.target_tensor` and
-   `training_formation_generation.field_tensor_gather` no longer dominate the
-   training profile, and report the new calibrated roofline fraction.
-2. Rework training checkpoint selection and progress-summary score reporting so
+1. Rework training checkpoint selection and progress-summary score reporting so
    the selected checkpoint and tentative score track the best score-bearing
    model state under the training/evaluation contract. Tentative training score
    should remain diagnostic unless it is measured under the evaluation
    contract, and the console should make local training estimates visibly
    distinct from accepted Absolute or Relative scores.
-3. Review evaluation curriculum behavior against the state-space contract using
+2. Review evaluation curriculum behavior against the state-space contract using
    the evaluated pooling-fixture run as the first target. Evaluation should not
    report a clean-looking accepted score when the measurement distribution is
    only barely above chance on average; the view should expose enough
@@ -159,13 +156,17 @@ Immediate PR sequence:
    consistently with the score integral, and should expose confidence only
    through accepted evaluation evidence rather than training-progress
    heuristics.
-4. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
    assumptions from runner, result materialization, and console code. The PR
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
+4. Revisit performance only after checkpoint/evaluation semantics are clearer,
+   unless profiling shows a concrete regression. The next likely performance
+   target is validation cold state-tensor cache cost or resolution/cache
+   policy, not the ordinary metadata-free training batch assembly path.
 5. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is now
    broader than the remaining contents, but a rename should follow the stable

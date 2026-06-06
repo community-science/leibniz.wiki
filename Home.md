@@ -57,7 +57,7 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#274 moved benchmark authority into Python
+Recent progress: PRs #258-#275 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
@@ -69,7 +69,10 @@ evidence compact, and makes gate scoring tensor-first rather than
 Python-field-first. PR #274 moved Digits runtime-backed tensor generation off
 Python field records, made the curriculum use benchmark-selected
 representative windows for the competence-integral approximation, and added
-timing that accounts for the remaining batch-generation pauses.
+timing that accounts for the remaining batch-generation pauses. PR #275 then
+removed generated-state tensor precompute from Digits production generation:
+training, evaluation, evidence fields, and console previews now sample indices
+and render the requested batch directly through the same generator call path.
 
 Current state: the state-space contract is in `main`, including unexpressible
 lower ranges as free competence in the score integral and above-chance measured
@@ -90,21 +93,28 @@ curriculum candidate lookup to request one benchmark-selected representative
 per default 1.0-log2 state-space window. The realized measure records the
 representative point; the stored `state_space_request` remains the source
 window used to select and rematerialize it. Narrower windows are the intended
-way to improve the competence-integral estimate later.
+way to improve the competence-integral estimate later. PR #275 then made the
+ordinary Digits path direct-batch: it no longer materializes or caches specific
+generated states as an intermediate artifact. The generator samples component
+and transform indices, renders those indices into the requested tensor batch,
+and derives field records and preview images from that same tensor path.
 
-The remaining Digits performance bottleneck is now narrower and measured.
-Avoidable overhead from Python field records, full field-backed training
-curriculum rungs, repeated two-entry state-grid cache thrashing, and broad
-curriculum candidate enumeration has been removed. During the #274 timing run,
-representative-window state-space lookup accounted for only about 0.003 seconds
-through frontier 9. The long pauses were instead full-state precompute for
-newly unlocked larger Digits rungs: through step 7008/frontier 9, about 128.7
-seconds of 140.2 seconds of training time was
-`full_state_tensor.build_components` across 9 cache misses and 10,220 generated
-states. This is not progress writing, checkpointing, model training, or
-curriculum enumeration. The next performance PR should make batch generation
-avoid full-state tensor construction for larger rungs; fitting in the cache
-byte limit is not enough to make a full precompute scalable.
+Digits training now uses dynamic physical batch sizing when the runtime exposes
+a fixed device-memory budget. The requested train/gate sample counts are upper
+bounds on execution batch size, not immutable evidence recipe sizes. The runner
+uses 10% of total GPU memory as the default batch construction budget; if a
+single sample cannot fit under that budget, training can stop as
+`capacity-limited` rather than crashing or pretending to have converged. The
+default CUDA training run exercised this path through frontier rung 18 at
+`2292x2292`, with score `21.3219`, `13344` steps, and dynamic physical/requested
+batch ratios below 1.0 by the end.
+
+Repository policy now treats backend-specific terms as runtime-boundary terms:
+`torch`, `cuda`, and `cpu` are banned case-insensitively in Python source
+outside `src/leibniz/tensor_runtime.py`. Non-runtime code should use host/tensor
+runtime helper functions rather than spelling concrete backend or device names.
+Hardware-dependent tests should be run with escalation on this system so GPU
+coverage runs instead of silently skipping in the sandbox.
 
 Target architecture:
 
@@ -165,17 +175,7 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Remove Digits full-state tensor precompute from tensor-backed training and
-   validation batch generation. PR #274 made rasterization tensor-native, but
-   `_FormationTensorCache.state_tensor()` still builds every state in a newly
-   unlocked finite grid when the full tensor fits under the cache byte limit.
-   That is not scalable batch generation. The next PR should make the ordinary
-   generator path construct exactly the requested batch and completely avoid
-   caching specific states or sampled examples. Any reusable data should be
-   structural rather than keyed by realized states. Keep the single
-   sample-generation API and retain inspectable field records only for explicit
-   metadata/preview/evidence use.
-2. Review evaluation curriculum behavior against the state-space contract using
+1. Review evaluation curriculum behavior against the state-space contract using
    the evaluated pooling-fixture run as the first target. Evaluation should not
    report a clean-looking accepted score when the measurement distribution is
    only barely above chance on average; the view should expose enough
@@ -185,6 +185,12 @@ Immediate PR sequence:
    consistently with the score integral, and should expose confidence only
    through accepted evaluation evidence rather than training-progress
    heuristics.
+2. Profile the accepted direct-batch Digits path under real GPU-visible test
+   execution and compare the remaining end-to-end training cost to renderer
+   timing. PR #275 removed the known full-state precompute bottleneck; the next
+   performance work should be evidence-led and should account for runner
+   overhead, gate evaluation, checkpoint/progress writes, dynamic physical batch
+   sizing, and renderer kernel time before optimizing further.
 3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
@@ -192,12 +198,14 @@ Immediate PR sequence:
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
-4. Revisit the training-progress console presentation after the GPU-native
-   Digits hot path is addressed. PR #273 made tentative training score use the
-   sampled-competence recipe, but it remains provisional local evidence and
-   should stay visually distinct from accepted Absolute and Relative scores.
-   Confirm that selected checkpoint, score, inference compute, and accumulated
-   training compute are all clear in the console view.
+4. Revisit the training-progress console presentation now that the GPU-native
+   Digits path has landed. PR #273 made tentative training score use the
+   sampled-competence recipe, and PR #275 made training compute and inference
+   compute depend on actual dynamically sized batches. Tentative progress
+   remains provisional local evidence and should stay visually distinct from
+   accepted Absolute and Relative scores. Confirm that selected checkpoint,
+   score, inference compute, accumulated training compute, and capacity-limited
+   stop states are clear in the console view.
 5. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is now
    broader than the remaining contents, but a rename should follow the stable

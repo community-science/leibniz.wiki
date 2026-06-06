@@ -57,7 +57,7 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#281 moved benchmark authority into Python
+Recent progress: PRs #258-#282 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
@@ -103,6 +103,12 @@ PR #281 then strengthened replay retention during training: after the first
 frontier rung, training now alternates deterministically between frontier and
 prior-rung replay updates, cycles replay across unlocked prior rungs, and
 refreshes replay score evidence on every replay batch.
+PR #282 then tightened accepted evaluation score semantics: accepted frontier
+rungs must now be confidently above chance using the lower confidence bound,
+training estimates are materialized as `provisional` scores, and
+capacity-limited evaluation scores are also tagged `provisional` through
+`evaluation_protocol.score_status` so they remain inspectable without entering
+accepted leaderboards or frontiers.
 
 Current state: the state-space and accepted-evaluation convergence contracts
 are in `main`. The score integral treats empty state-space intervals as free
@@ -110,8 +116,8 @@ competence wherever they occur, and measured intervals contribute
 above-chance sampled competence over their recorded request bounds. Accepted
 Absolute and Relative evaluation no longer have a fixed evidence count;
 evaluation samples each rung or competition until the configured confidence
-gate is satisfied, while physical batch size remains a runtime execution
-detail. PR #271
+gate is satisfied, accepted frontier selection requires confidence above
+chance, and physical batch size remains a runtime execution detail. PR #271
 removed the separate tensor-batch API: the trainer now requests metadata-free
 tensors through `Generator.__call__`, while evidence and console previews can
 still request inspectable metadata from the same surface. PR #272 then moved
@@ -266,24 +272,16 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Decide whether accepted evaluation should have an explicit durable
-   incomplete/capacity-limited status analogous to training's
-   `capacity-limited` stop state. PR #277 makes physical chunking legal, but a
-   large checkpoint can still fail because no physical chunk fits, because
-   checkpoint execution fails at a higher state-space rung, or because wall time
-   is operationally unreasonable. The result should be inspectable in the
-   console without masquerading as an accepted score.
-2. Review evaluation curriculum behavior against the state-space contract using
+1. Review evaluation curriculum behavior against the state-space contract using
    the evaluated pooling-fixture and regenerated convnet runs as targets.
-   Evaluation should not report a clean-looking accepted score when the
-   measurement distribution is only barely above chance on average; the view
-   should expose enough measurement evidence or uncertainty to make weak
-   frontier performance obvious. Evaluation should also probe enough planned
-   rungs to identify the last score-bearing frontier, should treat empty
-   intervals consistently with the score integral, and should expose
-   confidence only through accepted evaluation evidence rather than
-   training-progress heuristics.
-3. Continue evidence-led performance work on the direct-batch Digits path under
+   PR #282 fixed the most direct weak-frontier issue by requiring the lower
+   confidence bound to clear chance before a rung can become the accepted
+   frontier. The next review should verify the remaining curriculum shape:
+   evaluation should probe enough planned rungs to identify the last
+   score-bearing frontier, treat empty intervals consistently with the score
+   integral, expose confidence and sample evidence in materialized views, and
+   avoid treating provisional scores as accepted leaderboard/frontier evidence.
+2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
    deeper curricula. PR #277 made accepted evaluation chunking use the same
@@ -291,25 +289,25 @@ Immediate PR sequence:
    runner overhead, gate evaluation, checkpoint/progress writes, dynamic
    physical batch sizing, renderer kernel time, and the accepted-evaluation
    harness before optimizing further.
-4. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
    assumptions from runner, result materialization, and console code. The PR
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
-5. Revisit the training-progress console presentation now that the GPU-native
-   Digits path and score-based convergence have landed. PR #273 made tentative
-   training score use the sampled-competence recipe, PR #275 made training
+4. Revisit the training-progress console presentation now that the GPU-native
+   Digits path and score-based convergence have landed. PR #273 made training
+   score estimates use the sampled-competence recipe, PR #275 made training
    compute and inference compute depend on actual dynamically sized batches, PR
    #276 kept repeated architecture runs distinct in the console, and PR #277
-   renamed recipe counts to evidence counts. Tentative progress remains
-   provisional local evidence and should stay visually distinct from accepted
-   Absolute and Relative scores. Confirm that selected checkpoint, score,
-   inference compute, accumulated training compute, capacity-limited stop
-   states, evidence counts, physical throughput sample counts, and failed or
-   incomplete accepted evaluation attempts are clear in the console view.
-6. Rename or split `src/leibniz/observation_generation.py` only after the
+   renamed recipe counts to evidence counts. PR #282 renamed the public status
+   to `provisional`; those local score estimates should stay visually distinct
+   from accepted Absolute and Relative scores. Confirm that selected
+   checkpoint, score, inference compute, accumulated training compute,
+   capacity-limited stop states, evidence counts, physical throughput sample
+   counts, and provisional evaluation scores are clear in the console view.
+5. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is now
    broader than the remaining contents, but a rename should follow the stable
    concepts that emerge from the generator cleanup rather than introduce churn

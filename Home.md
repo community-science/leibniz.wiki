@@ -57,7 +57,7 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#276 moved benchmark authority into Python
+Recent progress: PRs #258-#277 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
@@ -78,6 +78,10 @@ instead of training all the way to chance, set the default rung competence
 threshold to `0.01`, added NumPy to the development environment, and fixed the
 console so repeated runs of the same architecture stay distinct by run id and
 checkpoint model key rather than being merged by architecture digest.
+PR #277 removed user-facing training/evaluation/gate sample-count knobs,
+removed sample counts from run identity, renamed recipe-level protocol fields
+to evidence counts, and made accepted Absolute and Relative checkpoint
+evaluation execute through runtime-memory-budgeted physical chunks.
 
 Current state: the state-space contract is in `main`, including unexpressible
 lower ranges as free competence in the score integral and above-chance measured
@@ -110,17 +114,32 @@ thresholds `0.9` through `0.7`, `9.3219` for `0.6` through `0.3`, `12.3219` for
 `0.2`, `16.3219` for `0.1`, and `18.3219` for `0.05`. The `0.01` run trained
 to a selected score estimate of `21.3219`, but accepted evaluation was killed
 before writing its bundle, so the accepted score for that row remains
-unmaterialized.
+unmaterialized. PR #277 changed the evaluation harness after that run, so the
+next accepted-evaluation attempt should exercise the new chunked evidence path
+rather than the old monolithic sample-count path.
 
-Digits training now uses dynamic physical batch sizing when the runtime exposes
-a fixed device-memory budget. The requested train/gate sample counts are upper
-bounds on execution batch size, not immutable evidence recipe sizes. The runner
-uses 10% of total GPU memory as the default batch construction budget; if a
-single sample cannot fit under that budget, training can stop as
-`capacity-limited` rather than crashing or pretending to have converged. The
-default CUDA training run exercised this path through frontier rung 18 at
-`2292x2292`, with score `21.3219`, `13344` steps, and dynamic physical/requested
-batch ratios below 1.0 by the end.
+Digits training and accepted evaluation now use dynamic physical batch sizing
+when the runtime exposes a fixed device-memory budget. Recipe-level counts are
+runner-owned evidence counts, not exposed user options and not immutable
+physical batch sizes. Physical execution chunks are selected from runtime
+memory budgeting; factual `sample_count` values remain only on evidence
+records, sampled-competence points, throughput records, and competition
+results where they describe rows that actually exist. The runner uses 10% of
+total GPU memory as the default batch construction budget; if a single sample
+cannot fit under that budget, training can stop as `capacity-limited` rather
+than crashing or pretending to have converged. The default CUDA training run
+exercised this path through frontier rung 18 at `2292x2292`, with score
+`21.3219`, `13344` steps, and dynamic physical/requested batch ratios below
+1.0 by the end.
+
+PR #277 also renamed durable protocol surfaces that previously implied fixed
+batches: new training protocols use `training_evidence_count` and
+`gate_evidence_count`, checkpoint artifacts and evaluation protocols use
+`evaluation_evidence_count`, and competition protocols use `evidence_count`.
+Observed result records still keep factual `sample_count` where the count is
+part of the evidence itself. New run slugs no longer contain `samples512`, and
+the local architecture manifests under `results/architectures` do not need or
+carry evidence-count settings.
 
 Repository policy now treats backend-specific terms as runtime-boundary terms:
 `torch`, `cuda`, and `cpu` are banned case-insensitively in Python source
@@ -178,6 +197,11 @@ Constraints to preserve:
 - Relative score is derived from accepted pairwise competition evidence using
   deterministic Bradley-Terry fitting. Inference compute is measured evidence,
   not reconstructed from legacy batches.
+- Logical training, gate, Absolute evaluation, and Relative competition counts
+  are runner-owned evidence counts. They are not user-facing sample-count
+  options, not architecture settings, and not physical batch sizes. Physical
+  batch size is a runtime execution detail selected from memory budgeting and
+  measured in throughput records.
 - The local benchmark command surface is `leibniz benchmark train`,
   `leibniz benchmark evaluate`, and `leibniz benchmark publish`. Do not
   reintroduce the old proposal/publication/federation path or the flat result
@@ -188,18 +212,22 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Profile and harden the accepted evaluation harness before treating the
-   `0.01` training default as fully operational at higher Digits rungs. PR #276
-   showed that training can select a `21.3219` checkpoint, but accepted
-   evaluation of that checkpoint was killed before writing its bundle. The next
-   PR should make evaluation costs accountable end to end: curriculum depth,
-   physical batch sizing, memory pressure, checkpoint loading, absolute
-   measurement generation, relative competition setup, result view
-   materialization, and any fixed discovery/parsing overhead. The immediate
-   target is to either complete the `0.01` accepted evaluation under the same
-   contract or produce a precise, durable capacity/performance failure record
-   instead of a killed process with no bundle.
-2. Review evaluation curriculum behavior against the state-space contract using
+1. Exercise PR #277's chunked accepted-evaluation harness on the current Digits
+   development runs. The immediate target is to complete the killed `0.01`
+   accepted evaluation under the new evidence-count contract, or to produce a
+   precise capacity/performance failure with timings instead of a killed
+   process and no bundle. Capture curriculum depth, physical chunk sizes,
+   memory pressure, checkpoint loading, absolute measurement generation,
+   relative competition setup, result view materialization, and fixed
+   discovery/parsing overhead.
+2. Decide whether accepted evaluation should have an explicit durable
+   incomplete/capacity-limited status analogous to training's
+   `capacity-limited` stop state. PR #277 makes physical chunking legal, but a
+   large checkpoint can still fail because no physical chunk fits, because
+   checkpoint execution fails at a higher state-space rung, or because wall time
+   is operationally unreasonable. The result should be inspectable in the
+   console without masquerading as an accepted score.
+3. Review evaluation curriculum behavior against the state-space contract using
    the evaluated pooling-fixture and low-threshold convnet runs as targets.
    Evaluation should not report a clean-looking accepted score when the
    measurement distribution is only barely above chance on average; the view
@@ -209,31 +237,33 @@ Immediate PR sequence:
    unexpressible lower ranges consistently with the score integral, and should
    expose confidence only through accepted evaluation evidence rather than
    training-progress heuristics.
-3. Continue evidence-led performance work on the direct-batch Digits path under
+4. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
-   deeper curricula. Remaining performance work should account for runner
-   overhead, gate evaluation, checkpoint/progress writes, dynamic physical batch
-   sizing, renderer kernel time, and the accepted-evaluation harness before
-   optimizing further.
-4. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+   deeper curricula. PR #277 made accepted evaluation chunking use the same
+   memory-budget direction. Remaining performance work should account for
+   runner overhead, gate evaluation, checkpoint/progress writes, dynamic
+   physical batch sizing, renderer kernel time, and the accepted-evaluation
+   harness before optimizing further.
+5. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
    assumptions from runner, result materialization, and console code. The PR
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
-5. Revisit the training-progress console presentation now that the GPU-native
+6. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made tentative
    training score use the sampled-competence recipe, PR #275 made training
-   compute and inference compute depend on actual dynamically sized batches,
-   and PR #276 kept repeated architecture runs distinct in the console.
-   Tentative progress remains provisional local evidence and should stay
-   visually distinct from accepted Absolute and Relative scores. Confirm that
-   selected checkpoint, score, inference compute, accumulated training compute,
-   capacity-limited stop states, and failed or incomplete accepted evaluation
-   attempts are clear in the console view.
-6. Rename or split `src/leibniz/observation_generation.py` only after the
+   compute and inference compute depend on actual dynamically sized batches, PR
+   #276 kept repeated architecture runs distinct in the console, and PR #277
+   renamed recipe counts to evidence counts. Tentative progress remains
+   provisional local evidence and should stay visually distinct from accepted
+   Absolute and Relative scores. Confirm that selected checkpoint, score,
+   inference compute, accumulated training compute, capacity-limited stop
+   states, evidence counts, physical throughput sample counts, and failed or
+   incomplete accepted evaluation attempts are clear in the console view.
+7. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is now
    broader than the remaining contents, but a rename should follow the stable
    concepts that emerge from the generator cleanup rather than introduce churn

@@ -57,7 +57,7 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#280 moved benchmark authority into Python
+Recent progress: PRs #258-#281 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
@@ -99,6 +99,10 @@ Adam-style adaptive direction internally while line-searching for a
 loss-decreasing step; and separated plateau detection, rung trainability, and
 frontier advancement. The `rung_competence_threshold` is now a stop/continue
 threshold for a plateaued rung, not an immediate advancement threshold.
+PR #281 then strengthened replay retention during training: after the first
+frontier rung, training now alternates deterministically between frontier and
+prior-rung replay updates, cycles replay across unlocked prior rungs, and
+refreshes replay score evidence on every replay batch.
 
 Current state: the state-space and accepted-evaluation convergence contracts
 are in `main`. The score integral treats empty state-space intervals as free
@@ -154,9 +158,13 @@ above-threshold plateau. After adding scheduler-independent plateau refinement,
 support20 improved from selected estimate `7.3629` to `8.3796`. Switching the
 search direction from raw gradient descent to Adam-style adaptive moments
 improved the selected estimate again to `8.8759` with terminal estimate
-`8.1756`. This is a real improvement but still trails the old Adam run, so
-retention/generalization under harder-rung training remains active follow-up
-work.
+`8.1756`. PR #281 changed the replay schedule to a 50/50 frontier/replay
+curriculum and refreshed replay evidence on every replay batch. The local
+support20 validation run selected gate `285` with training estimate `10.3202`
+and accepted Absolute score `10.8922`, but terminal training state still
+regressed to `8.6119` after later harder-rung training. The remaining training
+question is no longer the immediate roadmap item, but the post-gate-284
+absolute-performance regression is preserved in the backlog.
 
 Digits training and accepted evaluation now use dynamic physical batch sizing
 when the runtime exposes a fixed device-memory budget. Recipe-level counts are
@@ -335,9 +343,9 @@ Deferred but still relevant:
   with an earlier selected checkpoint.
 - Return to the remaining training-retention/generalization backlog after the
   next non-training PRs. PR #280 removed public learning-rate control and fixed
-  the immediate plateau/advancement conflation. PR #281 proposes stronger
-  replay and improved support20 selected-checkpoint behavior, but the local run
-  still regressed in absolute performance after gate `284`: the selected
+  the immediate plateau/advancement conflation. PR #281 made replay stronger
+  and improved support20 selected-checkpoint behavior, but the local run still
+  regressed in absolute performance after gate `284`: the selected
   checkpoint around gate `285` scored much better than the terminal training
   state after later harder-rung training. A future evidence-led PR should
   diagnose why later training damages absolute performance, with candidate

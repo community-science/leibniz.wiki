@@ -57,7 +57,7 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#273 moved benchmark authority into Python
+Recent progress: PRs #258-#274 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
@@ -66,7 +66,10 @@ without adding a second sample generation API. PR #273 moved training gate
 estimates onto the sampled-competence scoring path, records measured
 inference/training compute from actual batches, keeps provisional training
 evidence compact, and makes gate scoring tensor-first rather than
-Python-field-first.
+Python-field-first. PR #274 moved Digits runtime-backed tensor generation off
+Python field records, made the curriculum use benchmark-selected
+representative windows for the competence-integral approximation, and added
+timing that accounts for the remaining batch-generation pauses.
 
 Current state: the state-space contract is in `main`, including unexpressible
 lower ranges as free competence in the score integral and above-chance measured
@@ -80,19 +83,28 @@ construction. PR #273 then made training estimates use the same finite
 measurement and sampled-competence machinery as accepted evaluation, changed
 plateau/checkpoint selection to use score estimates rather than validation
 loss, and fixed the tensor-backed Digits gate path so tensor targets and
-metadata outcomes describe the same sampled state.
+metadata outcomes describe the same sampled state. PR #274 then made Digits
+runtime-backed generation rasterize formation marks directly into tensors,
+removed the unbounded transformed-component tensor cache, and changed
+curriculum candidate lookup to request one benchmark-selected representative
+per default 1.0-log2 state-space window. The realized measure records the
+representative point; the stored `state_space_request` remains the source
+window used to select and rematerialize it. Narrower windows are the intended
+way to improve the competence-integral estimate later.
 
-The remaining Digits performance bottleneck is now narrower and better
-understood. Avoidable overhead from Python field records, full field-backed
-training curriculum rungs, and repeated two-entry state-grid cache thrashing
-has been removed. However, first construction of a previously unseen Digits
-state grid still calls the Python `component_field()` rasterization path before
-uploading values to CUDA. During the #273 follow-up run this appeared as a
-CPU-bound pause: the Python process was pegged at roughly one CPU core, GPU
-utilization stayed low, and RSS climbed while no progress artifact was written.
-This is not a training-loop CUDA problem; it is CPU materialization of the
-Digits state grid. The next performance PR should move that rasterization hot
-path onto device-native tensor operations instead of optimizing around it.
+The remaining Digits performance bottleneck is now narrower and measured.
+Avoidable overhead from Python field records, full field-backed training
+curriculum rungs, repeated two-entry state-grid cache thrashing, and broad
+curriculum candidate enumeration has been removed. During the #274 timing run,
+representative-window state-space lookup accounted for only about 0.003 seconds
+through frontier 9. The long pauses were instead full-state precompute for
+newly unlocked larger Digits rungs: through step 7008/frontier 9, about 128.7
+seconds of 140.2 seconds of training time was
+`full_state_tensor.build_components` across 9 cache misses and 10,220 generated
+states. This is not progress writing, checkpointing, model training, or
+curriculum enumeration. The next performance PR should make batch generation
+avoid full-state tensor construction for larger rungs; fitting in the cache
+byte limit is not enough to make a full precompute scalable.
 
 Target architecture:
 
@@ -153,13 +165,17 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Move Digits state-grid/raster construction off the Python `component_field()`
-   hot path for tensor-backed training and validation. The same generator API
-   should produce device-native tensors without constructing Python field
-   objects or Python lists of scalar values. The first target is the constructed
-   affine Digits state grid used by `_FormationTensorCache.state_tensor()`.
-   Preserve the single sample-generation API and keep inspectable field records
-   available only for explicit metadata/preview/evidence use.
+1. Replace or sharply limit Digits full-state tensor precompute for
+   tensor-backed training and validation. PR #274 made rasterization
+   tensor-native, but `_FormationTensorCache.state_tensor()` still builds every
+   state in a newly unlocked finite grid when the full tensor fits under the
+   cache byte limit. That is not scalable batch generation. The next PR should
+   make the ordinary generator path construct exactly the requested batch above
+   a small evidence-based threshold, without caching specific sampled states.
+   Full-state caching may remain only for genuinely cheap low rungs, and any
+   reusable data for larger rungs should be structural rather than keyed by
+   sampled examples. Keep the single sample-generation API and retain
+   inspectable field records only for explicit metadata/preview/evidence use.
 2. Review evaluation curriculum behavior against the state-space contract using
    the evaluated pooling-fixture run as the first target. Evaluation should not
    report a clean-looking accepted score when the measurement distribution is

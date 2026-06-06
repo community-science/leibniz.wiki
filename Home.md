@@ -87,9 +87,14 @@ evidence count, generalized free competence to all empty state-space intervals,
 and preserved interval metadata through training estimates, accepted
 evaluation, local result materialization, and console records.
 
-Current state: the state-space contract is in `main`, including unexpressible
-lower ranges as free competence in the score integral and above-chance measured
-competence as the requirement to advance past an expressible rung. PR #271
+Current state: the state-space and accepted-evaluation convergence contracts
+are in `main`. The score integral treats empty state-space intervals as free
+competence wherever they occur, and measured intervals contribute
+above-chance sampled competence over their recorded request bounds. Accepted
+Absolute and Relative evaluation no longer have a fixed evidence count;
+evaluation samples each rung or competition until the configured confidence
+gate is satisfied, while physical batch size remains a runtime execution
+detail. PR #271
 removed the separate tensor-batch API: the trainer now requests metadata-free
 tensors through `Generator.__call__`, while evidence and console previews can
 still request inspectable metadata from the same surface. PR #272 then moved
@@ -115,13 +120,21 @@ and derives field records and preview images from that same tensor path. PR
 `rung_competence_threshold` of `0.01`. The local threshold sweep for
 `digits_conv_support8_c4` showed accepted Absolute scores of `8.3219` for
 thresholds `0.9` through `0.7`, `9.3219` for `0.6` through `0.3`, `12.3219` for
-`0.2`, `16.3219` for `0.1`, and `18.3219` for `0.05`. The `0.01` run trained
-to a selected score estimate of `21.3219`, but accepted evaluation was killed
-before writing its bundle, so the accepted score for that row remains
-unmaterialized. PR #277 changed the evaluation harness after that run, and PR
-#278 replaced fixed evaluation evidence counts with convergence gates. The
-Digits development architectures were regenerated locally under the new
-contract and accepted evaluation completed without publishing results.
+`0.2`, `16.3219` for `0.1`, and `18.3219` for `0.05`. PR #277 changed the
+evaluation harness after that sweep, and PR #278 replaced fixed evaluation
+evidence counts with convergence gates, so those older score estimates should
+be treated as historical debugging context rather than current calibration
+data.
+
+For PR #278, the Digits development architectures were regenerated locally
+under the new contract and accepted evaluation completed without publishing
+results. The final accepted Absolute scores were approximately `3.3242`
+(`pool1`), `3.6508` (`pool2`), `5.5210` (`pool4`), `6.8750` (`pool8`),
+`7.2760` (`conv_support8_c4`), `7.7508` (`conv_support12_c8`), `8.2451`
+(`conv_support16_c12_depth2`), and `7.1710`
+(`conv_support20_c16_depth2`). The corresponding final training estimates
+were much higher for the stronger models, around `9.78-11.17`, which makes
+training-estimate optimism the next evidence-backed issue to investigate.
 
 Digits training and accepted evaluation now use dynamic physical batch sizing
 when the runtime exposes a fixed device-memory budget. Recipe-level counts are
@@ -221,10 +234,12 @@ Immediate PR sequence:
    optimistic for stronger Digits models. After PR #278, the scoring integral
    and interval metadata are shared, but local regenerated runs showed final
    training estimates around `10-11` for the convnets while accepted Absolute
-   evaluation landed around `7-8`. Compare per-rung training-gate sampled
-   competence against accepted evaluation competence, identify whether the
-   training-gate sample distribution is easier or less representative, and keep
-   tentative estimates visually and semantically separate from accepted scores.
+   evaluation landed around `7-8`. Build a per-rung comparison between
+   training-gate sampled competence and accepted evaluation competence for the
+   same selected checkpoint, using the existing interval records rather than
+   introducing a new scoring surface. The first diagnostic question is whether
+   training-gate samples are easier, less diverse, or otherwise not
+   representative of accepted evaluation samples.
 2. Decide whether accepted evaluation should have an explicit durable
    incomplete/capacity-limited status analogous to training's
    `capacity-limited` stop state. PR #277 makes physical chunking legal, but a
@@ -233,14 +248,14 @@ Immediate PR sequence:
    is operationally unreasonable. The result should be inspectable in the
    console without masquerading as an accepted score.
 3. Review evaluation curriculum behavior against the state-space contract using
-   the evaluated pooling-fixture and low-threshold convnet runs as targets.
+   the evaluated pooling-fixture and regenerated convnet runs as targets.
    Evaluation should not report a clean-looking accepted score when the
    measurement distribution is only barely above chance on average; the view
    should expose enough measurement evidence or uncertainty to make weak
    frontier performance obvious. Evaluation should also probe enough planned
-   rungs to identify the last score-bearing frontier, should treat
-   unexpressible lower ranges consistently with the score integral, and should
-   expose confidence only through accepted evaluation evidence rather than
+   rungs to identify the last score-bearing frontier, should treat empty
+   intervals consistently with the score integral, and should expose
+   confidence only through accepted evaluation evidence rather than
    training-progress heuristics.
 4. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state

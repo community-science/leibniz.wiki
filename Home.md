@@ -165,17 +165,16 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Replace or sharply limit Digits full-state tensor precompute for
-   tensor-backed training and validation. PR #274 made rasterization
-   tensor-native, but `_FormationTensorCache.state_tensor()` still builds every
-   state in a newly unlocked finite grid when the full tensor fits under the
-   cache byte limit. That is not scalable batch generation. The next PR should
-   make the ordinary generator path construct exactly the requested batch above
-   a small evidence-based threshold, without caching specific sampled states.
-   Full-state caching may remain only for genuinely cheap low rungs, and any
-   reusable data for larger rungs should be structural rather than keyed by
-   sampled examples. Keep the single sample-generation API and retain
-   inspectable field records only for explicit metadata/preview/evidence use.
+1. Remove Digits full-state tensor precompute from tensor-backed training and
+   validation batch generation. PR #274 made rasterization tensor-native, but
+   `_FormationTensorCache.state_tensor()` still builds every state in a newly
+   unlocked finite grid when the full tensor fits under the cache byte limit.
+   That is not scalable batch generation. The next PR should make the ordinary
+   generator path construct exactly the requested batch and completely avoid
+   caching specific states or sampled examples. Any reusable data should be
+   structural rather than keyed by realized states. Keep the single
+   sample-generation API and retain inspectable field records only for explicit
+   metadata/preview/evidence use.
 2. Review evaluation curriculum behavior against the state-space contract using
    the evaluated pooling-fixture run as the first target. Evaluation should not
    report a clean-looking accepted score when the measurement distribution is

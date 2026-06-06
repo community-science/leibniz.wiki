@@ -235,6 +235,10 @@ Deferred but still relevant:
 - Keep profiling no-op evaluation on clean result checkouts. Remaining fixed
   cost should come from accepted evidence discovery, summary parsing,
   Bradley-Terry fitting, and view transport rather than legacy recomputation.
+- Extend the existing `leibniz benchmark profile` surface with NVIDIA system
+  and kernel profiling options (`nsys` and `ncu`) when deeper GPU diagnosis is
+  needed. Keep this as a general benchmark profiling capability rather than
+  adding benchmark-specific profiling scripts.
 - Consider making result view materialization more incremental after durable
   evidence formats stabilize, but do not add caches or compatibility layers
   that allow unmeasured accepted evidence onto plots.

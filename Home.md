@@ -190,7 +190,13 @@ Immediate PR sequence:
    timing. PR #275 removed the known full-state precompute bottleneck; the next
    performance work should be evidence-led and should account for runner
    overhead, gate evaluation, checkpoint/progress writes, dynamic physical batch
-   sizing, and renderer kernel time before optimizing further.
+   sizing, and renderer kernel time before optimizing further. The evaluation
+   harness also needs its own performance review: the lower-threshold training
+   sweep reached checkpoints whose accepted evaluation was much more expensive,
+   and the 0.01 threshold evaluation was killed before writing its bundle.
+   Evaluation profiling should account for curriculum depth, physical batch
+   sizing, memory pressure, checkpoint loading, view materialization, and
+   absolute/relative harness overhead.
 3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only

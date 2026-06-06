@@ -57,7 +57,7 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#277 moved benchmark authority into Python
+Recent progress: PRs #258-#279 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
@@ -85,7 +85,14 @@ evaluation execute through runtime-memory-budgeted physical chunks. PR #278
 then made accepted evaluation converge per rung instead of using a fixed
 evidence count, generalized free competence to all empty state-space intervals,
 and preserved interval metadata through training estimates, accepted
-evaluation, local result materialization, and console records.
+evaluation, local result materialization, and console records. PR #279 made
+training-estimate drift inspectable against accepted evaluation, refreshed
+earlier-rung evidence from replay batches already computed during training,
+made accepted-result comparison use the selected checkpoint's score estimate
+rather than the terminal training estimate, restored checkpoint selection to
+the global sampled-competence score estimate, capped the reduce-on-plateau
+learning-rate restart at curriculum expansion, and added a pip-installable
+`console` extra for hosted static console publishers.
 
 Current state: the state-space and accepted-evaluation convergence contracts
 are in `main`. The score integral treats empty state-space intervals as free
@@ -126,15 +133,15 @@ evidence counts with convergence gates, so those older score estimates should
 be treated as historical debugging context rather than current calibration
 data.
 
-For PR #278, the Digits development architectures were regenerated locally
-under the new contract and accepted evaluation completed without publishing
-results. The final accepted Absolute scores were approximately `3.3242`
-(`pool1`), `3.6508` (`pool2`), `5.5210` (`pool4`), `6.8750` (`pool8`),
-`7.2760` (`conv_support8_c4`), `7.7508` (`conv_support12_c8`), `8.2451`
-(`conv_support16_c12_depth2`), and `7.1710`
-(`conv_support20_c16_depth2`). The corresponding final training estimates
-were much higher for the stronger models, around `9.78-11.17`, which makes
-training-estimate optimism the next evidence-backed issue to investigate.
+For PR #279, support20 training/evaluation showed that accepted evaluation
+must be compared against the selected checkpoint estimate, not the terminal
+training estimate after later harder-rung training. The final local support20
+rerun selected step `9088` / check `284`, with selected-checkpoint estimate
+`10.1848`, accepted console score `10.5564`, and terminal training estimate
+`9.2372`. The capped curriculum-expansion learning-rate restart reduced the
+worst rung-transition shock substantially, but did not remove it; optimizer
+and curriculum behavior after the best checkpoint remain active follow-up
+work.
 
 Digits training and accepted evaluation now use dynamic physical batch sizing
 when the runtime exposes a fixed device-memory budget. Recipe-level counts are
@@ -165,6 +172,12 @@ outside `src/leibniz/tensor_runtime.py`. Non-runtime code should use host/tensor
 runtime helper functions rather than spelling concrete backend or device names.
 Hardware-dependent tests should be run with escalation on this system so GPU
 coverage runs instead of silently skipping in the sandbox.
+
+Hosted static console deployment now has an explicit pip packaging contract:
+install Leibniz with `python -m pip install -e '.[console]'` and enable pip
+caching in the workflow. The matching Pages repository PR updated the deploy
+workflow to use the new extra and cache pip downloads keyed on
+`leibniz/pyproject.toml`.
 
 Target architecture:
 
@@ -230,16 +243,17 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Investigate why provisional training score estimates remain systematically
-   optimistic for stronger Digits models. After PR #278, the scoring integral
-   and interval metadata are shared, but local regenerated runs showed final
-   training estimates around `10-11` for the convnets while accepted Absolute
-   evaluation landed around `7-8`. Build a per-rung comparison between
-   training-gate sampled competence and accepted evaluation competence for the
-   same selected checkpoint, using the existing interval records rather than
-   introducing a new scoring surface. The first diagnostic question is whether
-   training-gate samples are easier, less diverse, or otherwise not
-   representative of accepted evaluation samples.
+1. Improve the optimizer and curriculum-expansion story for Digits training.
+   PR #279 showed the previous full learning-rate reset caused large
+   rung-transition shocks, and the capped restart reduced the worst spike
+   without solving the larger issue. The next PR should be evidence-led:
+   compare post-expansion validation loss, replay/global competence, selected
+   checkpoint score, and terminal estimate across at least one development
+   convnet run. Candidate directions include a better restart schedule, a
+   parameter-insensitive optimizer, gradient/update clipping at rung
+   expansion, or an explicit rollback/backoff policy when new-rung training
+   damages global competence. Avoid adding optimizer complexity without
+   showing which timing/loss/competence observation it addresses.
 2. Decide whether accepted evaluation should have an explicit durable
    incomplete/capacity-limited status analogous to training's
    `capacity-limited` stop state. PR #277 makes physical chunking legal, but a
@@ -309,11 +323,12 @@ Deferred but still relevant:
   Absolute and Relative unless a later PR explicitly defines a combined
   frontier frame.
 - Continue calibrating the training-process benchmark-score estimate against
-  accepted evaluation. PR #273 removed the old validation-loss proxy and uses
-  sampled competence for gate estimates, and PR #278 made empty intervals and
-  measured intervals use the same score integral as accepted evaluation.
-  Remaining optimism appears to come from the training-gate sample distribution
-  rather than the integrated scoring formula.
+  accepted evaluation. PR #273 removed the old validation-loss proxy, PR #278
+  aligned empty/measured interval scoring, and PR #279 made comparisons use the
+  selected checkpoint estimate. Remaining gaps should now be interpreted
+  rung-by-rung as sampling/evidence differences or as real checkpoint
+  generalization differences, not as terminal training state being compared
+  with an earlier selected checkpoint.
 - Replace embedded accepted evaluation bundles inside Relative competition
   bundles with digest/path references once the reference contract is clear, so
   each competition does not duplicate large Absolute evidence.

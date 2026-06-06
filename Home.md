@@ -57,12 +57,16 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#272 moved benchmark authority into Python
+Recent progress: PRs #258-#273 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
 Digits metadata-free training path tensor-native inside `Generator.__call__`
-without adding a second sample generation API.
+without adding a second sample generation API. PR #273 moved training gate
+estimates onto the sampled-competence scoring path, records measured
+inference/training compute from actual batches, keeps provisional training
+evidence compact, and makes gate scoring tensor-first rather than
+Python-field-first.
 
 Current state: the state-space contract is in `main`, including unexpressible
 lower ranges as free competence in the score integral and above-chance measured
@@ -72,14 +76,23 @@ tensors through `Generator.__call__`, while evidence and console previews can
 still request inspectable metadata from the same surface. PR #272 then moved
 Digits' metadata-free tensor path onto runtime tensors for component index
 sampling, transform index sampling, field gather indices, and target one-hot
-construction. A short CPU pooling-fixture profile reported about 4.69% of the
-calibrated roofline overall, while steady training sample generation was no
-longer the obvious bottleneck: `training_formation_generation` ran at roughly
-300k samples/sec, with `field_tensor_gather` and `target_tensor` each taking
-about 0.00055 seconds over 1,280 samples. Validation generation still showed
-cold state-tensor cache cost, but that should be treated as a secondary
-measurement/performance issue rather than evidence that ordinary training
-sample generation is still dominating.
+construction. PR #273 then made training estimates use the same finite
+measurement and sampled-competence machinery as accepted evaluation, changed
+plateau/checkpoint selection to use score estimates rather than validation
+loss, and fixed the tensor-backed Digits gate path so tensor targets and
+metadata outcomes describe the same sampled state.
+
+The remaining Digits performance bottleneck is now narrower and better
+understood. Avoidable overhead from Python field records, full field-backed
+training curriculum rungs, and repeated two-entry state-grid cache thrashing
+has been removed. However, first construction of a previously unseen Digits
+state grid still calls the Python `component_field()` rasterization path before
+uploading values to CUDA. During the #273 follow-up run this appeared as a
+CPU-bound pause: the Python process was pegged at roughly one CPU core, GPU
+utilization stayed low, and RSS climbed while no progress artifact was written.
+This is not a training-loop CUDA problem; it is CPU materialization of the
+Digits state grid. The next performance PR should move that rasterization hot
+path onto device-native tensor operations instead of optimizing around it.
 
 Target architecture:
 
@@ -140,12 +153,13 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Rework training checkpoint selection and progress-summary score reporting so
-   the selected checkpoint and tentative score track the best score-bearing
-   model state under the training/evaluation contract. Tentative training score
-   should remain diagnostic unless it is measured under the evaluation
-   contract, and the console should make local training estimates visibly
-   distinct from accepted Absolute or Relative scores.
+1. Move Digits state-grid/raster construction off the Python `component_field()`
+   hot path for tensor-backed training and validation. The same generator API
+   should produce device-native tensors without constructing Python field
+   objects or Python lists of scalar values. The first target is the constructed
+   affine Digits state grid used by `_FormationTensorCache.state_tensor()`.
+   Preserve the single sample-generation API and keep inspectable field records
+   available only for explicit metadata/preview/evidence use.
 2. Review evaluation curriculum behavior against the state-space contract using
    the evaluated pooling-fixture run as the first target. Evaluation should not
    report a clean-looking accepted score when the measurement distribution is
@@ -163,10 +177,12 @@ Immediate PR sequence:
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
-4. Revisit performance only after checkpoint/evaluation semantics are clearer,
-   unless profiling shows a concrete regression. The next likely performance
-   target is validation cold state-tensor cache cost or resolution/cache
-   policy, not the ordinary metadata-free training batch assembly path.
+4. Revisit the training-progress console presentation after the GPU-native
+   Digits hot path is addressed. PR #273 made tentative training score use the
+   sampled-competence recipe, but it remains provisional local evidence and
+   should stay visually distinct from accepted Absolute and Relative scores.
+   Confirm that selected checkpoint, score, inference compute, and accumulated
+   training compute are all clear in the console view.
 5. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is now
    broader than the remaining contents, but a rename should follow the stable
@@ -192,10 +208,12 @@ Deferred but still relevant:
   evidence exists. Validation should remain a separate score frame from
   Absolute and Relative unless a later PR explicitly defines a combined
   frontier frame.
-- Improve or remove the training-process benchmark-score estimate. The current
-  validation-loss proxy can overstate later accepted Absolute Score; it should
-  be calibrated against the benchmark scoring recipe or kept out of score-frame
-  presentation until measured under the evaluation contract.
+- Continue calibrating the training-process benchmark-score estimate against
+  accepted evaluation. PR #273 removed the old validation-loss proxy and uses
+  sampled competence for gate estimates, but the estimate is still provisional
+  local evidence over training-gate samples. Keep it out of accepted score-frame
+  presentation and compare it against later evaluation bundles as the
+  evaluation curriculum stabilizes.
 - Replace embedded accepted evaluation bundles inside Relative competition
   bundles with digest/path references once the reference contract is clear, so
   each competition does not duplicate large Absolute evidence.

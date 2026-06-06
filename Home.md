@@ -81,7 +81,11 @@ checkpoint model key rather than being merged by architecture digest.
 PR #277 removed user-facing training/evaluation/gate sample-count knobs,
 removed sample counts from run identity, renamed recipe-level protocol fields
 to evidence counts, and made accepted Absolute and Relative checkpoint
-evaluation execute through runtime-memory-budgeted physical chunks.
+evaluation execute through runtime-memory-budgeted physical chunks. PR #278
+then made accepted evaluation converge per rung instead of using a fixed
+evidence count, generalized free competence to all empty state-space intervals,
+and preserved interval metadata through training estimates, accepted
+evaluation, local result materialization, and console records.
 
 Current state: the state-space contract is in `main`, including unexpressible
 lower ranges as free competence in the score integral and above-chance measured
@@ -114,9 +118,10 @@ thresholds `0.9` through `0.7`, `9.3219` for `0.6` through `0.3`, `12.3219` for
 `0.2`, `16.3219` for `0.1`, and `18.3219` for `0.05`. The `0.01` run trained
 to a selected score estimate of `21.3219`, but accepted evaluation was killed
 before writing its bundle, so the accepted score for that row remains
-unmaterialized. PR #277 changed the evaluation harness after that run, so the
-next accepted-evaluation attempt should exercise the new chunked evidence path
-rather than the old monolithic sample-count path.
+unmaterialized. PR #277 changed the evaluation harness after that run, and PR
+#278 replaced fixed evaluation evidence counts with convergence gates. The
+Digits development architectures were regenerated locally under the new
+contract and accepted evaluation completed without publishing results.
 
 Digits training and accepted evaluation now use dynamic physical batch sizing
 when the runtime exposes a fixed device-memory budget. Recipe-level counts are
@@ -212,14 +217,14 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Exercise PR #277's chunked accepted-evaluation harness on the current Digits
-   development runs. The immediate target is to complete the killed `0.01`
-   accepted evaluation under the new evidence-count contract, or to produce a
-   precise capacity/performance failure with timings instead of a killed
-   process and no bundle. Capture curriculum depth, physical chunk sizes,
-   memory pressure, checkpoint loading, absolute measurement generation,
-   relative competition setup, result view materialization, and fixed
-   discovery/parsing overhead.
+1. Investigate why provisional training score estimates remain systematically
+   optimistic for stronger Digits models. After PR #278, the scoring integral
+   and interval metadata are shared, but local regenerated runs showed final
+   training estimates around `10-11` for the convnets while accepted Absolute
+   evaluation landed around `7-8`. Compare per-rung training-gate sampled
+   competence against accepted evaluation competence, identify whether the
+   training-gate sample distribution is easier or less representative, and keep
+   tentative estimates visually and semantically separate from accepted scores.
 2. Decide whether accepted evaluation should have an explicit durable
    incomplete/capacity-limited status analogous to training's
    `capacity-limited` stop state. PR #277 makes physical chunking legal, but a
@@ -290,10 +295,10 @@ Deferred but still relevant:
   frontier frame.
 - Continue calibrating the training-process benchmark-score estimate against
   accepted evaluation. PR #273 removed the old validation-loss proxy and uses
-  sampled competence for gate estimates, but the estimate is still provisional
-  local evidence over training-gate samples. Keep it out of accepted score-frame
-  presentation and compare it against later evaluation bundles as the
-  evaluation curriculum stabilizes.
+  sampled competence for gate estimates, and PR #278 made empty intervals and
+  measured intervals use the same score integral as accepted evaluation.
+  Remaining optimism appears to come from the training-gate sample distribution
+  rather than the integrated scoring formula.
 - Replace embedded accepted evaluation bundles inside Relative competition
   bundles with digest/path references once the reference contract is clear, so
   each competition does not duplicate large Absolute evidence.

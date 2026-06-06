@@ -258,27 +258,14 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Investigate remaining loss-search retention/generalization gaps under
-   harder-rung training. PR #280 removed public learning-rate control and fixed
-   the immediate plateau/advancement conflation, but support20 still selected
-   a lower checkpoint estimate under adaptive `loss-search` (`8.8759`) than
-   under the old Adam/reduce-on-plateau run (`10.1848`). The next PR should be
-   evidence-led and should not add optimizer complexity without a measured
-   failure mode. Useful comparisons include replay/global competence before
-   and after frontier expansion, selected checkpoint score versus terminal
-   estimate, current-batch line-search acceptance/rejection behavior, and
-   accepted evaluation of the selected checkpoint. Candidate directions
-   include replay-aware acceptance, rollback/backoff when new-rung training
-   damages global competence, stronger replay scheduling, or a better
-   parameter-free optimizer family.
-2. Decide whether accepted evaluation should have an explicit durable
+1. Decide whether accepted evaluation should have an explicit durable
    incomplete/capacity-limited status analogous to training's
    `capacity-limited` stop state. PR #277 makes physical chunking legal, but a
    large checkpoint can still fail because no physical chunk fits, because
    checkpoint execution fails at a higher state-space rung, or because wall time
    is operationally unreasonable. The result should be inspectable in the
    console without masquerading as an accepted score.
-3. Review evaluation curriculum behavior against the state-space contract using
+2. Review evaluation curriculum behavior against the state-space contract using
    the evaluated pooling-fixture and regenerated convnet runs as targets.
    Evaluation should not report a clean-looking accepted score when the
    measurement distribution is only barely above chance on average; the view
@@ -288,7 +275,7 @@ Immediate PR sequence:
    intervals consistently with the score integral, and should expose
    confidence only through accepted evaluation evidence rather than
    training-progress heuristics.
-4. Continue evidence-led performance work on the direct-batch Digits path under
+3. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
    deeper curricula. PR #277 made accepted evaluation chunking use the same
@@ -296,14 +283,14 @@ Immediate PR sequence:
    runner overhead, gate evaluation, checkpoint/progress writes, dynamic
    physical batch sizing, renderer kernel time, and the accepted-evaluation
    harness before optimizing further.
-5. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+4. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
    assumptions from runner, result materialization, and console code. The PR
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
-6. Revisit the training-progress console presentation now that the GPU-native
+5. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made tentative
    training score use the sampled-competence recipe, PR #275 made training
    compute and inference compute depend on actual dynamically sized batches, PR
@@ -314,7 +301,7 @@ Immediate PR sequence:
    inference compute, accumulated training compute, capacity-limited stop
    states, evidence counts, physical throughput sample counts, and failed or
    incomplete accepted evaluation attempts are clear in the console view.
-7. Rename or split `src/leibniz/observation_generation.py` only after the
+6. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is now
    broader than the remaining contents, but a rename should follow the stable
    concepts that emerge from the generator cleanup rather than introduce churn
@@ -346,6 +333,17 @@ Deferred but still relevant:
   rung-by-rung as sampling/evidence differences or as real checkpoint
   generalization differences, not as terminal training state being compared
   with an earlier selected checkpoint.
+- Return to the remaining training-retention/generalization backlog after the
+  next non-training PRs. PR #280 removed public learning-rate control and fixed
+  the immediate plateau/advancement conflation. PR #281 proposes stronger
+  replay and improved support20 selected-checkpoint behavior, but the local run
+  still regressed in absolute performance after gate `284`: the selected
+  checkpoint around gate `285` scored much better than the terminal training
+  state after later harder-rung training. A future evidence-led PR should
+  diagnose why later training damages absolute performance, with candidate
+  directions including rollback/backoff when new-rung training damages global
+  competence, replay-aware acceptance, stronger replay scheduling, or a better
+  parameter-free optimizer family.
 - Replace embedded accepted evaluation bundles inside Relative competition
   bundles with digest/path references once the reference contract is clear, so
   each competition does not duplicate large Absolute evidence.

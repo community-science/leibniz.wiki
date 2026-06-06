@@ -57,7 +57,7 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#279 moved benchmark authority into Python
+Recent progress: PRs #258-#280 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
@@ -93,6 +93,12 @@ rather than the terminal training estimate, restored checkpoint selection to
 the global sampled-competence score estimate, capped the reduce-on-plateau
 learning-rate restart at curriculum expansion, and added a pip-installable
 `console` extra for hosted static console publishers.
+PR #280 removed user-facing optimizer, learning-rate, and schedule knobs from
+`leibniz benchmark train`; made the default `loss-search` optimizer choose an
+Adam-style adaptive direction internally while line-searching for a
+loss-decreasing step; and separated plateau detection, rung trainability, and
+frontier advancement. The `rung_competence_threshold` is now a stop/continue
+threshold for a plateaued rung, not an immediate advancement threshold.
 
 Current state: the state-space and accepted-evaluation convergence contracts
 are in `main`. The score integral treats empty state-space intervals as free
@@ -131,16 +137,25 @@ thresholds `0.9` through `0.7`, `9.3219` for `0.6` through `0.3`, `12.3219` for
 evaluation harness after that sweep, and PR #278 replaced fixed evaluation
 evidence counts with convergence gates, so those older score estimates should
 be treated as historical debugging context rather than current calibration
-data.
+data. PR #280 restored the default rung competence threshold to `0.5` as a
+trainability threshold only: plateau below the threshold stops training, while
+plateau above the threshold permits continued refinement and possible later
+frontier advancement.
 
 For PR #279, support20 training/evaluation showed that accepted evaluation
 must be compared against the selected checkpoint estimate, not the terminal
 training estimate after later harder-rung training. The final local support20
 rerun selected step `9088` / check `284`, with selected-checkpoint estimate
 `10.1848`, accepted console score `10.5564`, and terminal training estimate
-`9.2372`. The capped curriculum-expansion learning-rate restart reduced the
-worst rung-transition shock substantially, but did not remove it; optimizer
-and curriculum behavior after the best checkpoint remain active follow-up
+`9.2372`. PR #280 then replaced the public Adam/reduce-on-plateau recipe with
+parameter-free `loss-search`. The first loss-search run exposed a curriculum
+bug: without a scheduler, the runner advanced immediately after the first
+above-threshold plateau. After adding scheduler-independent plateau refinement,
+support20 improved from selected estimate `7.3629` to `8.3796`. Switching the
+search direction from raw gradient descent to Adam-style adaptive moments
+improved the selected estimate again to `8.8759` with terminal estimate
+`8.1756`. This is a real improvement but still trails the old Adam run, so
+retention/generalization under harder-rung training remains active follow-up
 work.
 
 Digits training and accepted evaluation now use dynamic physical batch sizing
@@ -243,17 +258,19 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Improve the optimizer and curriculum-expansion story for Digits training.
-   PR #279 showed the previous full learning-rate reset caused large
-   rung-transition shocks, and the capped restart reduced the worst spike
-   without solving the larger issue. The next PR should be evidence-led:
-   compare post-expansion validation loss, replay/global competence, selected
-   checkpoint score, and terminal estimate across at least one development
-   convnet run. Candidate directions include a better restart schedule, a
-   parameter-insensitive optimizer, gradient/update clipping at rung
-   expansion, or an explicit rollback/backoff policy when new-rung training
-   damages global competence. Avoid adding optimizer complexity without
-   showing which timing/loss/competence observation it addresses.
+1. Investigate remaining loss-search retention/generalization gaps under
+   harder-rung training. PR #280 removed public learning-rate control and fixed
+   the immediate plateau/advancement conflation, but support20 still selected
+   a lower checkpoint estimate under adaptive `loss-search` (`8.8759`) than
+   under the old Adam/reduce-on-plateau run (`10.1848`). The next PR should be
+   evidence-led and should not add optimizer complexity without a measured
+   failure mode. Useful comparisons include replay/global competence before
+   and after frontier expansion, selected checkpoint score versus terminal
+   estimate, current-batch line-search acceptance/rejection behavior, and
+   accepted evaluation of the selected checkpoint. Candidate directions
+   include replay-aware acceptance, rollback/backoff when new-rung training
+   damages global competence, stronger replay scheduling, or a better
+   parameter-free optimizer family.
 2. Decide whether accepted evaluation should have an explicit durable
    incomplete/capacity-limited status analogous to training's
    `capacity-limited` stop state. PR #277 makes physical chunking legal, but a

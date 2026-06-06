@@ -57,9 +57,9 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#282 moved benchmark authority into Python
-implementations, made runners request benchmark-owned state-space intervals,
-exposed Digits' realized state-space curriculum in the console, and moved
+Recent progress: PRs #258-#283 moved benchmark authority into Python
+implementations, made runners request benchmark-owned complexity intervals,
+exposed Digits' realized complexity curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
 Digits metadata-free training path tensor-native inside `Generator.__call__`
 without adding a second sample generation API. PR #273 moved training gate
@@ -83,7 +83,7 @@ removed sample counts from run identity, renamed recipe-level protocol fields
 to evidence counts, and made accepted Absolute and Relative checkpoint
 evaluation execute through runtime-memory-budgeted physical chunks. PR #278
 then made accepted evaluation converge per rung instead of using a fixed
-evidence count, generalized free competence to all empty state-space intervals,
+evidence count, generalized free competence to all empty complexity intervals,
 and preserved interval metadata through training estimates, accepted
 evaluation, local result materialization, and console records. PR #279 made
 training-estimate drift inspectable against accepted evaluation, refreshed
@@ -108,49 +108,49 @@ rungs must now be confidently above chance using the lower confidence bound,
 training estimates are materialized as `provisional` scores, and
 capacity-limited evaluation scores are also tagged `provisional` through
 `evaluation_protocol.score_status` so they remain inspectable without entering
-accepted leaderboards or frontiers.
+accepted leaderboards or frontiers. PR #283 then made benchmark-owned
+complexity spacing explicit, set Digits to `0.1` log2-cardinality windows,
+renamed the public curriculum/generation contract from legacy terminology
+to `ComplexityRequest`, `ComplexityValue`, and `ComplexityCandidate`, and moved
+training replay score updates onto direct sampled-competence records without
+materializing per-sample measurement records on the hot path.
 
-Current state: the state-space and accepted-evaluation convergence contracts
-are in `main`. The score integral treats empty state-space intervals as free
-competence wherever they occur, and measured intervals contribute
-above-chance sampled competence over their recorded request bounds. Accepted
-Absolute and Relative evaluation no longer have a fixed evidence count;
-evaluation samples each rung or competition until the configured confidence
-gate is satisfied, accepted frontier selection requires confidence above
-chance, and physical batch size remains a runtime execution detail. PR #271
-removed the separate tensor-batch API: the trainer now requests metadata-free
-tensors through `Generator.__call__`, while evidence and console previews can
-still request inspectable metadata from the same surface. PR #272 then moved
-Digits' metadata-free tensor path onto runtime tensors for component index
-sampling, transform index sampling, field gather indices, and target one-hot
-construction. PR #273 then made training estimates use the same finite
-measurement and sampled-competence machinery as accepted evaluation, changed
-plateau/checkpoint selection to use score estimates rather than validation
-loss, and fixed the tensor-backed Digits gate path so tensor targets and
-metadata outcomes describe the same sampled state. PR #274 then made Digits
-runtime-backed generation rasterize formation marks directly into tensors,
-removed the unbounded transformed-component tensor cache, and changed
-curriculum candidate lookup to request one benchmark-selected representative
-per default 1.0-log2 state-space window. The realized measure records the
-representative point; the stored `state_space_request` remains the source
-window used to select and rematerialize it. Narrower windows are the intended
-way to improve the competence-integral estimate later. PR #275 then made the
-ordinary Digits path direct-batch: it no longer materializes or caches specific
-generated states as an intermediate artifact. The generator samples component
-and transform indices, renders those indices into the requested tensor batch,
-and derives field records and preview images from that same tensor path. PR
-#276 then made training convergence score-based with a default
-`rung_competence_threshold` of `0.01`. The local threshold sweep for
-`digits_conv_support8_c4` showed accepted Absolute scores of `8.3219` for
-thresholds `0.9` through `0.7`, `9.3219` for `0.6` through `0.3`, `12.3219` for
-`0.2`, `16.3219` for `0.1`, and `18.3219` for `0.05`. PR #277 changed the
-evaluation harness after that sweep, and PR #278 replaced fixed evaluation
-evidence counts with convergence gates, so those older score estimates should
-be treated as historical debugging context rather than current calibration
-data. PR #280 restored the default rung competence threshold to `0.5` as a
-trainability threshold only: plateau below the threshold stops training, while
-plateau above the threshold permits continued refinement and possible later
-frontier advancement.
+Current state: the complexity and accepted-evaluation convergence contracts
+are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
+through `ComplexityRequest`, `ComplexityValue`, and `ComplexityCandidate`.
+Benchmarks own how to realize concrete complexity classes inside requested
+complexity windows, and Digits currently defaults to `0.1` windows. The score
+integral treats empty complexity intervals as free competence wherever they
+occur, and measured intervals contribute above-chance sampled competence over
+their recorded request bounds. Accepted Absolute and Relative evaluation no
+longer have a fixed evidence count; evaluation samples each rung or
+competition until the configured confidence gate is satisfied, accepted
+frontier selection requires confidence above chance, and physical batch size
+remains a runtime execution detail.
+
+The runner has one generator call surface. Training requests metadata-free
+tensors through `Generator.__call__`; evidence, result materialization, and
+console previews request inspectable metadata from the same operation. Digits
+runtime-backed generation samples component and transform indices, renders the
+requested tensor batch directly, and derives field records and preview images
+from that same tensor path. It no longer materializes or caches specific
+generated states as an intermediate artifact. Training estimates use the same
+sampled-competence semantics as accepted evaluation, but replay/gate updates
+now compute the sampled record directly from predictions so score estimation
+does not allocate per-sample measurement records on the training hot path.
+
+PR #276 made training convergence score-based with a default
+`rung_competence_threshold` of `0.01`; PR #280 restored the default threshold
+to `0.5` as a trainability threshold only. Plateau below the threshold stops
+training, while plateau above the threshold permits continued refinement and
+possible later frontier advancement. Older local threshold sweeps predate the
+current evaluation harness and `0.1` complexity windows, so they should be
+treated as historical debugging context rather than current calibration data.
+The post-#283 local Digits development sweep completed all 8 checked-in
+development architectures against the new complexity window contract, with
+terminal training estimates spanning roughly `3.34` to `7.10`. Those local
+training records are validation/debugging artifacts, not accepted evidence and
+not published results.
 
 For PR #279, support20 training/evaluation showed that accepted evaluation
 must be compared against the selected checkpoint estimate, not the terminal
@@ -272,15 +272,16 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Review evaluation curriculum behavior against the state-space contract using
-   the evaluated pooling-fixture and regenerated convnet runs as targets.
-   PR #282 fixed the most direct weak-frontier issue by requiring the lower
-   confidence bound to clear chance before a rung can become the accepted
-   frontier. The next review should verify the remaining curriculum shape:
-   evaluation should probe enough planned rungs to identify the last
-   score-bearing frontier, treat empty intervals consistently with the score
-   integral, expose confidence and sample evidence in materialized views, and
-   avoid treating provisional scores as accepted leaderboard/frontier evidence.
+1. Review accepted evaluation against the benchmark-owned complexity-window
+   contract using the regenerated Digits development runs as targets. PR #282
+   fixed the most direct weak-frontier issue by requiring the lower confidence
+   bound to clear chance before a rung can become the accepted frontier, and PR
+   #283 made the requested windows much narrower for Digits. The next review
+   should verify that accepted evaluation probes enough planned complexity
+   windows to identify the last score-bearing frontier, treats empty windows
+   consistently with the score integral, exposes confidence/sample evidence in
+   materialized views, and keeps provisional training or capacity-limited
+   scores out of accepted leaderboard/frontier evidence.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
@@ -290,12 +291,12 @@ Immediate PR sequence:
    physical batch sizing, renderer kernel time, and the accepted-evaluation
    harness before optimizing further.
 3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
-   state-space interval contract without depending on image fields or discrete
-   latent state-set size, and use it to remove remaining Digits-only
-   assumptions from runner, result materialization, and console code. The PR
-   should prove the runner can request a benchmark-declared measure interval
-   and receive either samples in that interval or an empty sample set, with the
-   benchmark owning how that measure is realized for its domain.
+   complexity interval contract without depending on image fields or Digits'
+   affine-grid cardinality. Use it to remove remaining Digits-only assumptions
+   from runner, result materialization, and console code. The PR should prove
+   the runner can request a benchmark-declared complexity interval and receive
+   either samples in that interval or an empty sample set, with the benchmark
+   owning how that complexity class is realized for its domain.
 4. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training
@@ -308,12 +309,12 @@ Immediate PR sequence:
    capacity-limited stop states, evidence counts, physical throughput sample
    counts, and provisional evaluation scores are clear in the console view.
 5. Rename or split `src/leibniz/observation_generation.py` only after the
-   generic sample/curriculum boundary is clearer. The current name is now
-   broader than the remaining contents, but a rename should follow the stable
-   concepts that emerge from the generator cleanup rather than introduce churn
-   during the Digits migration. Likely destinations are small modules for
-   sample sets, state-space requests, scoring/evaluation events, and resource
-   measurement records.
+   generic sample/curriculum boundary is clearer. The current name is broader
+   than the remaining contents, but a rename should follow the stable concepts
+   that emerge from the generator cleanup rather than introduce churn during
+   the Digits migration. Likely destinations are small modules for sample sets,
+   complexity requests, scoring/evaluation events, and resource measurement
+   records.
 
 Deferred but still relevant:
 
@@ -321,7 +322,7 @@ Deferred but still relevant:
   Define core typed records for benchmark-owned validation sources: source
   identity, benchmark id, split/version, source digest or checksum,
   parser/adaptation identity, outcome mapping, sample count, optional generated
-  field type, optional state-space measure annotations, scoring mechanic, and
+  field type, optional complexity annotations, scoring mechanic, and
   validation-result measurements. Exercise the records with a small fixture
   validation source before implementing MNIST.
 - Implement MNIST as a Digits validation source after the validation evidence
@@ -376,7 +377,7 @@ Design constraints for the active migration:
   protocol must justify its cognitive cost; prefer one coherent object or
   operation with derived views over parallel APIs that users must keep in sync.
 - Keep one source of truth per fact. Requested shape, generated field type,
-  outcome, state-space measure, seed, generator version, and source identity
+  outcome, complexity value, seed, generator version, and source identity
   should not be copied across parallel records; if a fact appears in more than
   one view, one view must be derived.
 - Every major surface in a benchmark definition should be meaningful on its
@@ -394,11 +395,12 @@ Design constraints for the active migration:
   ordinary interface. The same sample-generation operation should accept a
   requested output shape and return implementation-produced device-native
   outputs without materializing a Python object per sample.
-- Benchmark runners request state-space extent, not generator mechanics. The
-  runner should ask for a benchmark-declared state-space measure and interval,
-  then let the generator decide how to realize that interval for its domain.
-  Discrete latent state-set size is one measure, not the universal contract.
-- Unsupported state-space intervals are represented by an empty generated
+- Benchmark runners request complexity extent, not generator mechanics. The
+  runner should ask for a benchmark-declared complexity interval, then let the
+  generator decide how to realize that interval for its domain. Discrete latent
+  cardinality is one benchmark realization strategy, not the universal
+  contract.
+- Unsupported complexity intervals are represented by an empty generated
   sample set, not by runner-side benchmark knowledge. A curriculum can request
   a broad interval and let each benchmark decide whether it can realize any
   samples in that interval. Score integrals account for unexpressible lower
@@ -406,7 +408,7 @@ Design constraints for the active migration:
   past an expressible rung still requires measured above-chance competence.
 - Avoid redundant data-description APIs. If a generator returns a sample-set
   object, that object should be the source for requested shape, field
-  availability/type, outcome, state-space measure/value, and reproducibility
+  availability/type, outcome, complexity value, and reproducibility
   facts; any schema or description view should be derived from it or from
   generator capabilities, not maintained as a parallel record with duplicate
   fields.
@@ -426,7 +428,7 @@ Design constraints for the active migration:
   to stroke logic, nuisance distributions, source adaptation, or domain
   assumptions should be identifiable so runs can be compared and reproduced.
 - Make reproducibility cheap to do correctly. Seeds, generator version,
-  requested shape, determinism-relevant device facts, and state-space measure
+  requested shape, determinism-relevant device facts, and complexity
   settings should naturally travel with generated sample sets.
 - Keep generated sample facts compact and structured. Facts that matter to
   runners, evaluation, reproducibility, or evidence should be typed fields on
@@ -439,7 +441,7 @@ Design constraints for the active migration:
   researcher cannot use an API for a clear purpose in one sentence, the API is
   probably premature.
 - Core benchmark APIs should focus on shared protocol information: outcome
-  spaces, generated field typing, state-space-measure requests, curriculum or
+  spaces, generated field typing, complexity requests, curriculum or
   evaluation gates, reproducibility facts, resource measurements, and durable
   evidence records.
 - Avoid image-first abstractions in new core contracts. Spatial tensors are one
@@ -448,7 +450,7 @@ Design constraints for the active migration:
   validation source implemented by the Digits benchmark package.
 - Do not make Chess a special core case either. Use Chess to keep the benchmark
   protocol honest about non-image samples, richer structure, and different
-  state-space measures.
+  complexity classes.
 - Do not let arbitrary benchmark Python silently define durable evidence shape.
   Benchmark implementations may load and adapt data, but they must return
   core-defined validation/evaluation objects and records.

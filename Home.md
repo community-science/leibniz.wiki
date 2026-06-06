@@ -57,7 +57,7 @@ benchmark roots should expose a small `benchmark.py` implementation, while JSON
 documents should appear only as evidence payloads, calculation outputs, derived
 views, or cross-checks during the unstable pre-release period.
 
-Recent progress: PRs #258-#275 moved benchmark authority into Python
+Recent progress: PRs #258-#276 moved benchmark authority into Python
 implementations, made runners request benchmark-owned state-space intervals,
 exposed Digits' realized state-space curriculum in the console, and moved
 tensor-backed training onto the single generator call surface. PR #272 made the
@@ -73,6 +73,11 @@ timing that accounts for the remaining batch-generation pauses. PR #275 then
 removed generated-state tensor precompute from Digits production generation:
 training, evaluation, evidence fields, and console previews now sample indices
 and render the requested batch directly through the same generator call path.
+PR #276 changed training convergence to stop on low normalized rung competence
+instead of training all the way to chance, set the default rung competence
+threshold to `0.01`, added NumPy to the development environment, and fixed the
+console so repeated runs of the same architecture stay distinct by run id and
+checkpoint model key rather than being merged by architecture digest.
 
 Current state: the state-space contract is in `main`, including unexpressible
 lower ranges as free competence in the score integral and above-chance measured
@@ -97,7 +102,15 @@ way to improve the competence-integral estimate later. PR #275 then made the
 ordinary Digits path direct-batch: it no longer materializes or caches specific
 generated states as an intermediate artifact. The generator samples component
 and transform indices, renders those indices into the requested tensor batch,
-and derives field records and preview images from that same tensor path.
+and derives field records and preview images from that same tensor path. PR
+#276 then made training convergence score-based with a default
+`rung_competence_threshold` of `0.01`. The local threshold sweep for
+`digits_conv_support8_c4` showed accepted Absolute scores of `8.3219` for
+thresholds `0.9` through `0.7`, `9.3219` for `0.6` through `0.3`, `12.3219` for
+`0.2`, `16.3219` for `0.1`, and `18.3219` for `0.05`. The `0.01` run trained
+to a selected score estimate of `21.3219`, but accepted evaluation was killed
+before writing its bundle, so the accepted score for that row remains
+unmaterialized.
 
 Digits training now uses dynamic physical batch sizing when the runtime exposes
 a fixed device-memory budget. The requested train/gate sample counts are upper
@@ -175,44 +188,52 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Review evaluation curriculum behavior against the state-space contract using
-   the evaluated pooling-fixture run as the first target. Evaluation should not
-   report a clean-looking accepted score when the measurement distribution is
-   only barely above chance on average; the view should expose enough
-   measurement evidence or uncertainty to make weak frontier performance
-   obvious. Evaluation should also probe enough planned rungs to identify the
-   last score-bearing frontier, should treat unexpressible lower ranges
-   consistently with the score integral, and should expose confidence only
-   through accepted evaluation evidence rather than training-progress
-   heuristics.
-2. Profile the accepted direct-batch Digits path under real GPU-visible test
-   execution and compare the remaining end-to-end training cost to renderer
-   timing. PR #275 removed the known full-state precompute bottleneck; the next
-   performance work should be evidence-led and should account for runner
+1. Profile and harden the accepted evaluation harness before treating the
+   `0.01` training default as fully operational at higher Digits rungs. PR #276
+   showed that training can select a `21.3219` checkpoint, but accepted
+   evaluation of that checkpoint was killed before writing its bundle. The next
+   PR should make evaluation costs accountable end to end: curriculum depth,
+   physical batch sizing, memory pressure, checkpoint loading, absolute
+   measurement generation, relative competition setup, result view
+   materialization, and any fixed discovery/parsing overhead. The immediate
+   target is to either complete the `0.01` accepted evaluation under the same
+   contract or produce a precise, durable capacity/performance failure record
+   instead of a killed process with no bundle.
+2. Review evaluation curriculum behavior against the state-space contract using
+   the evaluated pooling-fixture and low-threshold convnet runs as targets.
+   Evaluation should not report a clean-looking accepted score when the
+   measurement distribution is only barely above chance on average; the view
+   should expose enough measurement evidence or uncertainty to make weak
+   frontier performance obvious. Evaluation should also probe enough planned
+   rungs to identify the last score-bearing frontier, should treat
+   unexpressible lower ranges consistently with the score integral, and should
+   expose confidence only through accepted evaluation evidence rather than
+   training-progress heuristics.
+3. Continue evidence-led performance work on the direct-batch Digits path under
+   real GPU-visible test execution. PR #275 removed the known full-state
+   precompute bottleneck, and PR #276 made lower competence thresholds exercise
+   deeper curricula. Remaining performance work should account for runner
    overhead, gate evaluation, checkpoint/progress writes, dynamic physical batch
-   sizing, and renderer kernel time before optimizing further. The evaluation
-   harness also needs its own performance review: the lower-threshold training
-   sweep reached checkpoints whose accepted evaluation was much more expensive,
-   and the 0.01 threshold evaluation was killed before writing its bundle.
-   Evaluation profiling should account for curriculum depth, physical batch
-   sizing, memory pressure, checkpoint loading, view materialization, and
-   absolute/relative harness overhead.
-3. Add a non-Digits fixture benchmark that exercises the same log2-scaled
+   sizing, renderer kernel time, and the accepted-evaluation harness before
+   optimizing further.
+4. Add a non-Digits fixture benchmark that exercises the same log2-scaled
    state-space interval contract without depending on image fields or discrete
    latent state-set size, and use it to remove remaining Digits-only
    assumptions from runner, result materialization, and console code. The PR
    should prove the runner can request a benchmark-declared measure interval
    and receive either samples in that interval or an empty sample set, with the
    benchmark owning how that measure is realized for its domain.
-4. Revisit the training-progress console presentation now that the GPU-native
-   Digits path has landed. PR #273 made tentative training score use the
-   sampled-competence recipe, and PR #275 made training compute and inference
-   compute depend on actual dynamically sized batches. Tentative progress
-   remains provisional local evidence and should stay visually distinct from
-   accepted Absolute and Relative scores. Confirm that selected checkpoint,
-   score, inference compute, accumulated training compute, and capacity-limited
-   stop states are clear in the console view.
-5. Rename or split `src/leibniz/observation_generation.py` only after the
+5. Revisit the training-progress console presentation now that the GPU-native
+   Digits path and score-based convergence have landed. PR #273 made tentative
+   training score use the sampled-competence recipe, PR #275 made training
+   compute and inference compute depend on actual dynamically sized batches,
+   and PR #276 kept repeated architecture runs distinct in the console.
+   Tentative progress remains provisional local evidence and should stay
+   visually distinct from accepted Absolute and Relative scores. Confirm that
+   selected checkpoint, score, inference compute, accumulated training compute,
+   capacity-limited stop states, and failed or incomplete accepted evaluation
+   attempts are clear in the console view.
+6. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is now
    broader than the remaining contents, but a rename should follow the stable
    concepts that emerge from the generator cleanup rather than introduce churn

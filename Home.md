@@ -142,10 +142,9 @@ move-overlay metadata derived from legal UCI moves and target distributions,
 centered 512px board presentation in the Samples pane, hover highlighting for
 legal and target/correct destinations, and browser smoke coverage for console
 dropdown background/menu-item theme consistency.
-The current Chess ladder PR broadens the mate-in-one corpus so every
-legal-move-count complexity class from `2` through `33` is represented by at
-least one rules-validated FEN position, including an exact two-legal-move
-position.
+PR #289 then broadened the mate-in-one corpus so every legal-move-count
+complexity class from `2` through `33` is represented by at least one
+rules-validated FEN position, including an exact two-legal-move position.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
@@ -180,16 +179,16 @@ vocabulary. Chess console previews now also expose a deterministic static board
 image derived from the declared FEN and a benchmark-owned grid overlay for
 legal and target moves. The browser renders the generic image and grid overlay;
 it still does not implement Chess rules or a Chess-specific board engine. The
-current active PR makes the corpus span every legal move count from `2` through
-`33`, with each declared FEN validated through the Chess rules engine as having
-at least one mate-in-one target. The checked-in linear fixture has completed
-local train/evaluate smoke coverage on the earlier fixture-sized corpus and
-should be rerun after the ladder lands. Core runner code should continue
-treating Digits image formation as one benchmark implementation of the tensor
-sample path, not as the shape of the benchmark protocol. Finite sparse
-benchmarks such as Chess may exhaust their benchmark-owned complexity
-candidates before the accepted-evaluation lookahead is satisfied; that should
-be a clean end of the available curriculum, not a runtime failure.
+current corpus spans every legal move count from `2` through `33`, with each
+declared FEN validated through the Chess rules engine as having at least one
+mate-in-one target. The checked-in linear fixture has completed local
+train/evaluate smoke coverage on the earlier fixture-sized corpus and should be
+rerun against the expanded ladder. Core runner code should continue treating
+Digits image formation as one benchmark implementation of the tensor sample
+path, not as the shape of the benchmark protocol. Finite sparse benchmarks such
+as Chess may exhaust their benchmark-owned complexity candidates before the
+accepted-evaluation lookahead is satisfied; that should be a clean end of the
+available curriculum, not a runtime failure.
 
 PR #276 made training convergence score-based with a default
 `rung_competence_threshold` of `0.01`; PR #280 restored the default threshold
@@ -324,12 +323,14 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Land the Chess legal-move-count ladder PR, then run at least a local
-   train/evaluate smoke pass against the expanded corpus. Exit criteria: every
-   legal move count from `2` through `33` appears in the benchmark-owned
-   complexity candidates and console preview batches; every declared FEN is
-   rules-validated as mate-in-one; and the generic UCI vocabulary plus
-   per-position legal-move metadata still works without Chess-specific runner
+1. Improve Chess corpus construction quality and rerun local train/evaluate
+   smoke coverage against the expanded ladder. PR #289 provides contiguous
+   fixture coverage from `2` through `33`, but several low-count positions are
+   synthetic. The next Chess PR should decide whether to keep one position per
+   count, add multiple positions per count for generalization, and/or introduce
+   a deterministic benchmark-owned construction that can cover requested
+   legal-move-count cardinalities without relying on ad hoc FEN literals. Keep
+   the single `Generator.__call__` surface and avoid Chess-specific runner
    paths.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
@@ -346,13 +347,7 @@ Immediate PR sequence:
    should make first-page console load cheap by reducing duplication and
    summarizing or lazily loading dense training histories, without hiding
    in-progress training state or accepted evidence.
-4. Improve Chess corpus construction quality after the contiguous ladder lands.
-   The `2` through `33` corpus is useful for coverage, but several low-count
-   positions are synthetic and should eventually come from a deterministic
-   benchmark-owned construction or curated source. A follow-up should decide
-   whether to keep one position per count, add multiple positions per count for
-   generalization, and exercise more than one simple architecture.
-5. Revisit the training-progress console presentation now that the GPU-native
+4. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training
    compute and inference compute depend on actual dynamically sized batches, PR
@@ -364,7 +359,7 @@ Immediate PR sequence:
    capacity-limited stop states, evidence counts, physical throughput sample
    counts, accepted-only rungs, and provisional evaluation scores are clear in
    the console view.
-6. Rename or split `src/leibniz/observation_generation.py` only after the
+5. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is broader
    than the remaining contents, but a rename should follow the stable concepts
    that emerge from the generator cleanup rather than introduce churn during

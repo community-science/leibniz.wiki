@@ -166,8 +166,9 @@ metadata record, local result materialization projects those records into
 console `reference_curves`, and the console overlays them on the Absolute
 Score vs Inference Compute plot. The initial reference is deliberately simple:
 Digits uses canvas pixel count (`H * W`) and now emits deterministic reference
-points across the default inference-cost domain by sampling canvas sides on the
-4-pixel lattice and deriving score from finite affine capacity. Chess uses the
+points from sample cardinality `1` through the default inference-cost domain:
+the first point is `log2(1) == 0`, and later points sample canvas sides on the
+4-pixel lattice and derive score from finite affine capacity. Chess uses the
 maximum legal move count across the representative samples in the candidate.
 Inference Compute is now the default and first x-axis selector because these
 oracle curves are meant to make scaling against measured inference cost

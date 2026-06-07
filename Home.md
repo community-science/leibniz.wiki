@@ -144,42 +144,46 @@ centered 512px board presentation in the Samples pane, hover highlighting for
 legal and target/correct destinations, and browser smoke coverage for console
 dropdown background/menu-item theme consistency.
 PR #289 then broadened the mate-in-one corpus so every legal-move-count
-complexity class from `2` through `33` is represented by at least one
-rules-validated FEN position, including an exact two-legal-move position. PR
-#290 then replaced runner-imposed fixed request windows with a benchmark-owned
-ordered complexity schedule: Digits starts at `log2(10)` and walks the finite
-cardinalities it can actually construct, while Chess walks its supported
-legal-move counts directly. PR #291 then made Chess representative quality an
-explicit benchmark contract: each legal-move-count candidate records its
-benchmark-defined representative FEN, target policy, legal-move piece symbols,
-mate-move piece symbols, and mate count; the benchmark validates one
-representative per cardinality and enforces ladder-level piece/mate motif
-coverage.
+class from `2` through `33` is represented by at least one rules-validated FEN
+position, including an exact two-legal-move position. PR #290 then replaced
+runner-imposed fixed request windows with a benchmark-owned ordered complexity
+schedule. PR #291 then made Chess representative quality explicit: each
+candidate records benchmark-defined representative FENs, target policy,
+legal-move piece symbols, mate-move piece symbols, and mate count so the corpus
+can be reviewed without teaching the runner Chess semantics. The active
+follow-up corrects the complexity interpretation shared by Digits and Chess:
+complexity cardinality is the number of possible generated `(input, output)`
+samples at a rung. Output-head size, valid label count, global move vocabulary
+size, and legal move count are benchmark-private task structure and metadata,
+not the complexity cardinality being integrated.
 
 Current state: the complexity and accepted-evaluation convergence contracts
-are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
-through `ComplexityRequest`, `ComplexityValue`, and `ComplexityCandidate`.
-Benchmarks own their ordered complexity schedules and how to realize concrete
-complexity candidates. Digits supports a natural finite-cardinality ladder
-rooted at the ten canonical labels and increasing by constructible affine
-transform counts; Chess supports exact legal-move-count cardinalities from its
-corpus, with one benchmark-defined representative position per supported
-cardinality. Chess representative metadata now exposes the representative FEN,
-target policy, legal-move piece symbols, mate-move piece symbols, and mate
-move count so corpus quality can be reviewed without teaching the runner Chess
-semantics. Seeds sample states from those finite benchmark-owned spaces: for
-Digits this currently means digit identity and affine transform index, not
-off-grid continuous perturbations or new stroke definitions. The score
-integral treats empty complexity intervals as free competence wherever they
-occur, and measured intervals contribute above-chance sampled competence over
-their recorded request bounds. Accepted Absolute and Relative evaluation no
-longer have a fixed evidence count and no longer use training-discovered rung
-counts as hints. Evaluation samples each rung or competition until the
-configured confidence gate is satisfied, accepted frontier selection requires
-confidence above chance, and accepted checkpoint evaluation keeps probing
-benchmark-owned complexity rungs until it has inspected the configured
-lookahead beyond the current confident frontier. Physical batch size remains a
-runtime execution detail.
+are in `main`, with a follow-up in progress to correct cardinality semantics
+for Digits and Chess. The shared curriculum coordinate is log2 sample
+cardinality, exposed through `ComplexityRequest`, `ComplexityValue`, and
+`ComplexityCandidate`. Benchmarks own their ordered complexity schedules and
+how to realize concrete complexity candidates. Digits should treat cardinality
+as the number of possible generated digit image/label pairs available at the
+rung; its ten-label output head remains fixed benchmark-private task
+structure. Chess should treat cardinality as the number of possible generated
+board/target-distribution samples available at the rung; its global UCI move
+vocabulary and per-position legal move set remain fixed benchmark-private task
+structure. Legal move counts are still useful Chess metadata for reviewing the
+corpus, but they are not the score-integral cardinality. Seeds sample states
+from finite benchmark-owned sample spaces: for Digits this currently means a
+bounded set of digit identity and affine transform pairs, not off-grid
+continuous perturbations or new stroke definitions; for Chess this currently
+means a benchmark-defined prefix of the mate-in-one representative corpus.
+The score integral treats empty complexity intervals as free competence
+wherever they occur, and measured intervals contribute above-chance sampled
+competence over their recorded request bounds. Accepted Absolute and Relative
+evaluation no longer have a fixed evidence count and no longer use
+training-discovered rung counts as hints. Evaluation samples each rung or
+competition until the configured confidence gate is satisfied, accepted
+frontier selection requires confidence above chance, and accepted checkpoint
+evaluation keeps probing benchmark-owned complexity rungs until it has
+inspected the configured lookahead beyond the current confident frontier.
+Physical batch size remains a runtime execution detail.
 
 The runner has one generator call surface. Training requests metadata-free
 tensors through `Generator.__call__`; evidence, result materialization, and
@@ -342,18 +346,27 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Improve the actual Chess representatives while keeping one benchmark-defined
-   position per legal-move cardinality. PR #289 provides contiguous fixture
-   coverage from `2` through `33`, PR #290 makes those cardinalities the
+1. Complete the sample-cardinality contract correction for both Digits and
+   Chess. The PR should make `ComplexityCandidate.cardinality` mean the number
+   of possible generated samples at the rung, allow cardinality `1`
+   (`log2 == 0`) as meaningful, keep output head size and legal-action count
+   benchmark-private, migrate the Chess fixture/example surface, and update
+   console/test expectations accordingly. After this lands, the next Chess
+   representative work should improve the actual corpus using the metadata
+   review surface without reinterpreting legal move count as the score-axis
+   cardinality.
+2. Improve the actual Chess representatives under the corrected
+   sample-cardinality contract. PR #289 provides contiguous legal-move-count
+   fixture coverage from `2` through `33`, PR #290 makes Chess expose a
    benchmark-owned schedule, and PR #291 exposes piece/mate motif metadata for
    each representative. The next Chess PR should use that review surface to
    reduce obviously synthetic low-count positions, broaden target-piece motifs
    beyond queen-heavy mates where feasible, and rerun local train/evaluate
    smoke coverage against the curated ladder. Deterministic construction
-   remains a later option only if it can preserve the
-   one-representative-per-cardinality contract cleanly. Keep the single
-   `Generator.__call__` surface and avoid Chess-specific runner paths.
-2. Continue evidence-led performance work on the direct-batch Digits path under
+   remains a later option only if it can preserve the benchmark-owned sample
+   schedule cleanly. Keep the single `Generator.__call__` surface and avoid
+   Chess-specific runner paths.
+3. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
    deeper curricula. PR #277 made accepted evaluation chunking use the same
@@ -362,13 +375,13 @@ Immediate PR sequence:
    performance work should account for runner overhead, gate evaluation,
    checkpoint/progress writes, dynamic physical batch sizing, renderer kernel
    time, and the accepted-evaluation harness before optimizing further.
-3. Revisit console data payload size and restart latency. The current local
+4. Revisit console data payload size and restart latency. The current local
    console payload can be tens of megabytes because materialized Digits result
    views duplicate dense `plot_runs` and `training_history` data. A follow-up
    should make first-page console load cheap by reducing duplication and
    summarizing or lazily loading dense training histories, without hiding
    in-progress training state or accepted evidence.
-4. Revisit the training-progress console presentation now that the GPU-native
+5. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training
    compute and inference compute depend on actual dynamically sized batches, PR
@@ -380,7 +393,7 @@ Immediate PR sequence:
    capacity-limited stop states, evidence counts, physical throughput sample
    counts, accepted-only rungs, and provisional evaluation scores are clear in
    the console view.
-5. Rename or split `src/leibniz/observation_generation.py` only after the
+6. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is broader
    than the remaining contents, but a rename should follow the stable concepts
    that emerge from the generator cleanup rather than introduce churn during
@@ -490,9 +503,12 @@ Design constraints for the active migration:
   outputs without materializing a Python object per sample.
 - Benchmark runners request complexity extent, not generator mechanics. The
   runner should ask for a benchmark-declared complexity interval, then let the
-  generator decide how to realize that interval for its domain. Discrete latent
-  cardinality is one benchmark realization strategy, not the universal
-  contract.
+  generator decide how to realize that interval for its domain. In the current
+  finite curriculum frame, complexity is log2 sample cardinality: the number
+  of possible generated `(input, output)` samples at that rung. Output-head
+  size, global move vocabulary size, available legal action count, and other
+  task-interface facts are benchmark-private structure unless a benchmark
+  explicitly includes them in generated sample cardinality.
 - Unsupported complexity intervals are represented by an empty generated
   sample set, not by runner-side benchmark knowledge. A curriculum can request
   a broad interval and let each benchmark decide whether it can realize any

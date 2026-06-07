@@ -119,7 +119,12 @@ records no longer carry `evaluation_rung_count`, accepted evaluation starts
 from the benchmark-owned complexity curriculum, and it continues until
 evaluation evidence has inspected a fixed lookahead beyond the last
 confidently above-chance frontier rung or runtime capacity stops it as
-provisional.
+provisional. PR #285 seeded Chess as the first source benchmark that is not
+Digits-shaped: it declares a fixed finite UCI move vocabulary, per-position
+available legal moves, mate-in-one target distributions, and
+`log2(legal_move_count)` complexity candidates. It also made console generated
+sample rendering tolerate text-backed/non-image samples instead of assuming
+every sample has `field_shape` and `image_data_url`.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
@@ -147,6 +152,10 @@ generated states as an intermediate artifact. Training estimates use the same
 sampled-competence semantics as accepted evaluation, but replay/gate updates
 now compute the sampled record directly from predictions so score estimation
 does not allocate per-sample measurement records on the training hot path.
+Chess currently exercises the metadata side of this contract only: it can
+generate inspectable FEN-backed samples and complexity candidates, but it
+explicitly rejects runtime tensor generation until the generic tensor sample
+contract no longer assumes Digits field/materialization/formation concepts.
 
 PR #276 made training convergence score-based with a default
 `rung_competence_threshold` of `0.01`; PR #280 restored the default threshold
@@ -282,16 +291,18 @@ Constraints to preserve:
 Immediate PR sequence:
 
 1. Generalize the tensor benchmark path so Chess can become trainable without
-   pretending to be an image/materialization benchmark. The seeded Chess
-   benchmark now defines a fixed UCI outcome vocabulary, per-position legal
-   move sets, mate-in-one target distributions, and legal-move-count
-   complexity classes. The next PR should define the clean generic tensor
-   contract for benchmark samples: benchmark-owned state tensors, fixed finite
-   output vocabulary, per-sample available outcome ids for legal action masks,
-   target distributions over accepted outcomes, and resource measurement that
-   does not depend on Digits' field/materialization/formation concepts. Digits
-   image formation should become one implementation of that generic tensor
-   path, not the shape of the core runner API.
+   pretending to be an image/materialization benchmark. PR #285 proved the
+   metadata side of the contract for Chess; the next PR should define the clean
+   generic tensor contract for benchmark samples: benchmark-owned state
+   tensors, fixed finite output vocabulary, per-sample available outcome ids
+   for legal action masks, target distributions over accepted outcomes, and
+   resource measurement that does not depend on Digits'
+   field/materialization/formation concepts. Digits image formation should
+   become one implementation of that generic tensor path, not the shape of the
+   core runner API. The exit condition is that Chess mate-in-one can expose a
+   real board-state tensor and fixed move-vocabulary target vector through the
+   same generator call surface, even if training/evaluation support remains
+   small and fixture-scale in that PR.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
@@ -343,6 +354,17 @@ Deferred but still relevant:
   boards for FEN-backed samples, and a later model-inspection surface could let
   users play against submitted Chess models by applying the same fixed move
   vocabulary and legal-action mask contract.
+- Expand Chess beyond the single seeded mate-in-one FEN only after the tensor
+  sample contract is settled. The next corpus work should add positions across
+  legal-move-count complexity classes, validate legal moves and mate-in-one
+  targets through the rules engine, and keep the global UCI output vocabulary
+  fixed while per-sample `available_outcome_ids` supplies the legal-action
+  mask.
+- Revisit fixed-width complexity windows once Chess is trainable. Digits uses
+  dense `0.1` log2-cardinality windows, but Chess naturally exposes sparse
+  exact cardinalities such as legal move counts. A future cleanup may let
+  benchmarks enumerate concrete complexity candidates directly instead of
+  forcing every benchmark through evenly spaced request windows.
 - Continue calibrating the training-process benchmark-score estimate against
   accepted evaluation. PR #273 removed the old validation-loss proxy, PR #278
   aligned empty/measured interval scoring, and PR #279 made comparisons use the

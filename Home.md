@@ -333,17 +333,18 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Improve Chess corpus construction quality and rerun local train/evaluate
-   smoke coverage against the expanded ladder and benchmark-owned complexity
-   schedule. PR #289 provides contiguous fixture coverage from `2` through
-   `33`, and PR #290 makes those corpus-supported cardinalities the schedule
-   the generic runner sees. Several low-count positions are still synthetic,
-   and one position per legal-move count is unlikely to be enough to measure
-   Chess generalization. The next Chess PR should decide whether to add
-   multiple positions per count, introduce deterministic benchmark-owned
-   construction that can cover requested legal-move-count cardinalities without
-   relying on ad hoc FEN literals, or do both. Keep the single
-   `Generator.__call__` surface and avoid Chess-specific runner paths.
+1. Tighten Chess representative quality while keeping one benchmark-defined
+   position per legal-move cardinality. PR #289 provides contiguous fixture
+   coverage from `2` through `33`, and PR #290 makes those corpus-supported
+   cardinalities the schedule the generic runner sees. The current PR direction
+   is to make each representative declare its legal-move and mate-move piece
+   coverage, enforce ladder-level motif coverage, and rerun local train/evaluate
+   smoke coverage against the expanded schedule. Keep the single
+   `Generator.__call__` surface and avoid Chess-specific runner paths. After
+   that lands, the next Chess step should improve the actual representatives:
+   reduce obviously synthetic low-count positions, broaden target-piece motifs
+   beyond queen-heavy mates, and consider deterministic construction only if it
+   can preserve the one-representative-per-cardinality contract cleanly.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise

@@ -180,24 +180,30 @@ Oracle points do not expand either plot axis; horizontal and vertical scaling
 remain determined only by measured, frontier, and provisional model points.
 Plotted overlays are clipped to the chart frame, so oracle reference lines do
 not spill into chart margins when the current axis domain cuts through them.
+PR #294 then removed the Relative scoring frame entirely. Benchmark evaluation
+now accepts a single `Score` directly from checkpoint evaluation evidence;
+pairwise competition bundles, Bradley-Terry fitting, relative frontier
+confidence, relative evaluation discovery, `score_axes`, and `score_views` are
+retired. The console keeps a single vertical `Score` axis label and no longer
+has a vertical-axis selector.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
-score, and oracle-reference contracts are in `main`. The shared curriculum
-coordinate is log2 sample cardinality, exposed through `ComplexityRequest`,
-`ComplexityValue`, and `ComplexityCandidate`. Benchmarks own their ordered
-complexity schedules and how to realize concrete complexity candidates. Digits
-treats cardinality as the number of possible generated digit image/label pairs
-available at the rung; its ten-label output head remains fixed
-benchmark-private task structure. Chess treats cardinality as the number of
-possible generated board/target-distribution samples available at the rung;
-its global UCI move
-vocabulary and per-position legal move set remain fixed benchmark-private task
-structure. Legal move counts are still useful Chess metadata for reviewing the
-corpus, but they are not the score-integral cardinality. Seeds sample states
-from finite benchmark-owned sample spaces: for Digits this currently means a
-bounded set of digit identity and affine transform pairs, not off-grid
-continuous perturbations or new stroke definitions; for Chess this currently
-means a benchmark-defined prefix of the mate-in-one representative corpus.
+score, oracle-reference, and single-Score contracts are in `main`. The shared
+curriculum coordinate is log2 sample cardinality, exposed through
+`ComplexityRequest`, `ComplexityValue`, and `ComplexityCandidate`. Benchmarks
+own their ordered complexity schedules and how to realize concrete complexity
+candidates. Digits treats cardinality as the number of possible generated
+digit image/label pairs available at the rung; its ten-label output head
+remains fixed benchmark-private task structure. Chess treats cardinality as
+the number of possible generated board/target-distribution samples available
+at the rung; its global UCI move vocabulary and per-position legal move set
+remain fixed benchmark-private task structure. Legal move counts are still
+useful Chess metadata for reviewing the corpus, but they are not the
+score-integral cardinality. Seeds sample states from finite benchmark-owned
+sample spaces: for Digits this currently means a bounded set of digit identity
+and affine transform pairs, not off-grid continuous perturbations or new stroke
+definitions; for Chess this currently means a benchmark-defined prefix of the
+mate-in-one representative corpus.
 The score integral treats empty complexity intervals as free competence
 wherever they occur, and measured intervals contribute above-chance sampled
 competence over their recorded request bounds. Accepted evaluation no longer
@@ -376,20 +382,21 @@ Constraints to preserve:
 Immediate PR sequence:
 
 1. Improve the actual Chess representatives under the corrected
-   sample-cardinality contract. PR #289 provides contiguous legal-move-count
-   fixture coverage from `2` through `33`, PR #290 makes Chess expose a
-   benchmark-owned schedule, and PR #291 exposes piece/mate motif metadata for
-   each representative. The next Chess PR should use that review surface to
-   reduce obviously synthetic low-count positions, broaden target-piece motifs
-   beyond queen-heavy mates where feasible, and rerun local train/evaluate
-   smoke coverage against the curated ladder. Deterministic construction
-   remains a later option only if it can preserve the benchmark-owned sample
-   schedule cleanly. The key design constraint is that legal move count can
-   guide corpus review but must not become the score-axis cardinality again:
-   each rung should expose benchmark-defined sample alternatives, each sample
-   may have its own legal-action set, and the global move vocabulary remains
-   task-interface structure. Keep the single `Generator.__call__` surface and
-   avoid Chess-specific runner paths.
+   sample-cardinality and single-Score contracts. PR #289 provides contiguous
+   legal-move-count fixture coverage from `2` through `33`, PR #290 makes
+   Chess expose a benchmark-owned schedule, and PR #291 exposes piece/mate
+   motif metadata for each representative. The next Chess PR should use that
+   review surface to reduce obviously synthetic low-count positions, broaden
+   target-piece motifs beyond queen-heavy mates where feasible, and rerun local
+   train/evaluate smoke coverage against the curated ladder. Deterministic
+   construction remains a later option only if it can preserve the
+   benchmark-owned sample schedule cleanly. The key design constraint is that
+   legal move count can guide corpus review but must not become the score-axis
+   cardinality again: each rung should expose benchmark-defined sample
+   alternatives, each sample may have its own legal-action set, and the global
+   move vocabulary remains task-interface structure. Keep the single
+   `Generator.__call__` surface, avoid Chess-specific runner paths, and do not
+   add any pairwise scoring path to compensate for Chess difficulty.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise

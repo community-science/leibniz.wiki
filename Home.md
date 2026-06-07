@@ -404,6 +404,15 @@ Deferred but still relevant:
   evenly spaced request windows, but accepted scoring may still need clearer
   policy for sparse regions, dense synthetic ladders, and later benchmarks
   whose supported complexities are not integer cardinalities.
+- Explore bounded Digits nuisance perturbations after the finite-cardinality
+  schedule settles. The recommended direction is to keep the scored complexity
+  axis as the finite digit/affine-state cardinality, then optionally let the
+  seed draw small within-cell continuous jitter around each selected affine
+  state to test local generalization and robustness. The jitter envelope should
+  be benchmark-declared, reproducible, small enough not to cross into adjacent
+  transform cells or create label ambiguity, and treated as nuisance variation
+  unless a later design explicitly promotes it into the measured state-space
+  cardinality.
 - Continue calibrating the training-process benchmark-score estimate against
   accepted evaluation. PR #273 removed the old validation-loss proxy, PR #278
   aligned empty/measured interval scoring, and PR #279 made comparisons use the

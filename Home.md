@@ -169,6 +169,9 @@ Digits uses canvas pixel count (`H * W`), and Chess uses the maximum legal move
 count across the representative samples in the candidate. Inference Compute is
 now the default and first x-axis selector because these oracle curves are
 meant to make scaling against measured inference cost visually inspectable.
+Materialization now emits benchmark result views for known benchmarks even
+when there are no model runs yet, so the console can show reference-only plots
+instead of an empty model-results state.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 sample cardinality,

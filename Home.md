@@ -202,9 +202,13 @@ record the evaluated `input_shape`, and result materialization reconstructs
 per-rung inference density from the architecture specialized to that input
 shape. The runner still records run-level maximum inference compute as
 throughput/resource detail, but the Cost integral no longer persists or trusts
-per-point compute measurements. Existing local training/evaluation artifacts
-that predate sampled `input_shape` cannot rematerialize under this contract and
-should be regenerated rather than patched with a run-level fallback.
+per-point compute measurements. Training artifacts now keep compact validation
+history and checkpoint summaries, checkpoint records do not embed cumulative
+sampled-competence history, and portable `results/...` checkpoint record paths
+resolve through the active result root during evaluation. Existing local
+training/evaluation artifacts that predate sampled `input_shape` cannot
+rematerialize under this contract and should be regenerated rather than patched
+with a run-level fallback.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
 score, oracle-reference, single-Score, and single-Cost contracts are in
@@ -238,11 +242,15 @@ addition to measured/provisional/frontier points. These curves are derived
 views, not accepted evidence, and should remain benchmark-owned metadata
 projected through generic result materialization rather than runner-side
 knowledge about Digits or Chess.
-After PR #297, the next active step is to regenerate local result artifacts
-under the sampled-`input_shape` Cost contract, then return to Chess corpus
-quality under the merged single-Score and single-Cost contracts: improve the
-representative ladder itself without changing the generic runner or
-reintroducing relative scoring.
+After PR #297, support20 Digits training completed with a training estimate of
+`9.3287`, but accepted evaluation produced Score `13.7385` after evaluating
+`3,320,525` samples across `13,668` sampled competence points up to complexity
+`13.7385` in about `261` seconds. That confirms two follow-up facts: the
+training estimate can still materially underpredict accepted evaluation, and
+the dense exact-cardinality Digits evaluation harness is doing too much work
+for routine iteration. The next active step is to redesign accepted evaluation
+sampling/integration so it keeps the competence-integral semantics while
+probing adaptively rather than evaluating every dense cardinality point.
 
 The runner has one generator call surface. Training requests metadata-free
 tensors through `Generator.__call__`; evidence, result materialization, and
@@ -405,13 +413,17 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Regenerate local result artifacts under the sampled-`input_shape` Cost
-   contract. PR #297 intentionally rejects older sampled competence points that
-   lack `input_shape`, because the Cost integral must be reconstructed from the
-   model architecture and evaluated input rather than patched with per-point or
-   run-level compute measurements. Purge stale local training/evaluation/view
-   artifacts, rerun the checked-in development architectures as needed, and
-   rematerialize console result views before judging the Cost plot.
+1. Redesign accepted evaluation sampling for dense benchmark-owned curricula.
+   The post-#297 support20 Digits evaluation accepted Score `13.7385`, but did
+   so by evaluating `3,320,525` samples across `13,668` sampled competence
+   points in about `261` seconds. That is too expensive for routine local
+   iteration and is especially wasteful for Digits, where dense exact
+   cardinality points make many neighboring windows nearly redundant. Keep the
+   competence-integral semantics and confidence-gated accepted score contract,
+   but choose evaluation windows adaptively: dense where competence is changing
+   or uncertain, sparse/analytic across flat solved, failed, or empty intervals.
+   Add a lightweight evaluation progress/throughput artifact if needed so long
+   evaluations expose live work rather than only final bundle throughput.
 2. Improve the actual Chess representatives under the corrected
    sample-cardinality and single-Score contracts. PR #289 provides contiguous
    legal-move-count fixture coverage from `2` through `33`, PR #290 makes

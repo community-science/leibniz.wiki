@@ -189,6 +189,14 @@ views no longer publish `cost_axes`, the console no longer has an x-axis
 selector, and the single visible horizontal axis is `Cost`. For now `Cost` is
 the existing measured max inference compute value; changing that underlying
 metric is intentionally left for a later PR.
+PR #296 proposes that later metric change: keep the single visible `Cost` axis
+but define it as compute integrated over observed complexity intervals. The
+initial basis is competence-independent and uses current measured
+`inference_compute` as the per-sample density source, multiplied by an explicit
+32-bit operation length. This preserves raw inference compute as resource
+detail while making the plotted x-coordinate a bit-op cost integral. A later
+PR should improve the density source by persisting per-rung measured compute
+instead of reusing the run-level maximum as a conservative density.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
 score, oracle-reference, single-Score, and single-Cost contracts are in
@@ -424,11 +432,12 @@ Immediate PR sequence:
 4. Refine benchmark-owned reference scaling curves once the first oracle
    overlay and single-Cost axis are in place. The current Digits `H * W` and
    Chess legal-move-count references are intentionally dumb lower-order
-   baselines, and the current Cost metric is still measured max inference
-   compute. Future work should decide whether the single Cost metric should be
-   renamed internally, whether benchmarks need multiple named reference curves,
-   whether reference curves should include training-compute analogues, and how
-   to present them without implying that they are accepted measurements. For
+   baselines. If PR #296 lands, these reference costs are projected onto the
+   integrated Cost axis by treating oracle inference compute as a per-sample
+   density; future work should decide whether benchmarks need multiple named
+   reference curves, whether reference curves should include training-compute
+   analogues, how the single Cost metric should be named internally, and how to
+   present reference curves without implying that they are accepted measurements. For
    Digits specifically, revisit the low-cost end of the curve: PR #293 anchors
    cardinality `1` at the benchmark's current 16x16 minimum canvas, so the
    first inference-cost point is `256` rather than a mathematical lower bound

@@ -152,10 +152,13 @@ generated states as an intermediate artifact. Training estimates use the same
 sampled-competence semantics as accepted evaluation, but replay/gate updates
 now compute the sampled record directly from predictions so score estimation
 does not allocate per-sample measurement records on the training hot path.
-Chess currently exercises the metadata side of this contract only: it can
-generate inspectable FEN-backed samples and complexity candidates, but it
-explicitly rejects runtime tensor generation until the generic tensor sample
-contract no longer assumes Digits field/materialization/formation concepts.
+The active Chess tensor work generalizes that same generator call surface
+without adding a second benchmark-facing API: Chess can expose FEN-backed
+metadata for inspection and runtime-backed fixed board tensors with target
+vectors over the global UCI move vocabulary for training/evaluation. Core
+runner code should continue treating Digits image formation as one benchmark
+implementation of the tensor sample path, not as the shape of the benchmark
+protocol.
 
 PR #276 made training convergence score-based with a default
 `rung_competence_threshold` of `0.01`; PR #280 restored the default threshold
@@ -290,19 +293,14 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Generalize the tensor benchmark path so Chess can become trainable without
-   pretending to be an image/materialization benchmark. PR #285 proved the
-   metadata side of the contract for Chess; the next PR should define the clean
-   generic tensor contract for benchmark samples: benchmark-owned state
-   tensors, fixed finite output vocabulary, per-sample available outcome ids
-   for legal action masks, target distributions over accepted outcomes, and
-   resource measurement that does not depend on Digits'
-   field/materialization/formation concepts. Digits image formation should
-   become one implementation of that generic tensor path, not the shape of the
-   core runner API. The exit condition is that Chess mate-in-one can expose a
-   real board-state tensor and fixed move-vocabulary target vector through the
-   same generator call surface, even if training/evaluation support remains
-   small and fixture-scale in that PR.
+1. Land the generic tensor sample path for Chess without adding another public
+   benchmark API. PR #285 proved the metadata side of the contract for Chess;
+   the active follow-up should make Chess mate-in-one expose a real board-state
+   tensor and fixed move-vocabulary target vector through `Generator.__call__`,
+   while preserving Digits as a runtime-backed implementation of the same
+   operation. The exit condition is a fixture-scale Chess runner smoke test
+   using a fixed board tensor architecture, plus tests that confirm metadata
+   previews and metadata-free tensor batches share the same generation path.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise

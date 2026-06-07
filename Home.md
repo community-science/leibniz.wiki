@@ -197,6 +197,14 @@ cost over their successive complexity intervals. Existing result views must be
 rematerialized after this contract change; stale views can otherwise show
 measured model points on the old raw-inference scale while oracle curves are
 on the integrated Cost scale.
+PR #297 then tightened the Cost evidence boundary: sampled competence points
+record the evaluated `input_shape`, and result materialization reconstructs
+per-rung inference density from the architecture specialized to that input
+shape. The runner still records run-level maximum inference compute as
+throughput/resource detail, but the Cost integral no longer persists or trusts
+per-point compute measurements. Existing local training/evaluation artifacts
+that predate sampled `input_shape` cannot rematerialize under this contract and
+should be regenerated rather than patched with a run-level fallback.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
 score, oracle-reference, single-Score, and single-Cost contracts are in
@@ -230,10 +238,11 @@ addition to measured/provisional/frontier points. These curves are derived
 views, not accepted evidence, and should remain benchmark-owned metadata
 projected through generic result materialization rather than runner-side
 knowledge about Digits or Chess.
-After PR #295, the next active step remains Chess corpus quality under the
-merged single-Score and single-Cost contracts: improve the representative
-ladder itself without changing the generic runner or reintroducing relative
-scoring.
+After PR #297, the next active step is to regenerate local result artifacts
+under the sampled-`input_shape` Cost contract, then return to Chess corpus
+quality under the merged single-Score and single-Cost contracts: improve the
+representative ladder itself without changing the generic runner or
+reintroducing relative scoring.
 
 The runner has one generator call surface. Training requests metadata-free
 tensors through `Generator.__call__`; evidence, result materialization, and
@@ -396,7 +405,14 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Improve the actual Chess representatives under the corrected
+1. Regenerate local result artifacts under the sampled-`input_shape` Cost
+   contract. PR #297 intentionally rejects older sampled competence points that
+   lack `input_shape`, because the Cost integral must be reconstructed from the
+   model architecture and evaluated input rather than patched with per-point or
+   run-level compute measurements. Purge stale local training/evaluation/view
+   artifacts, rerun the checked-in development architectures as needed, and
+   rematerialize console result views before judging the Cost plot.
+2. Improve the actual Chess representatives under the corrected
    sample-cardinality and single-Score contracts. PR #289 provides contiguous
    legal-move-count fixture coverage from `2` through `33`, PR #290 makes
    Chess expose a benchmark-owned schedule, and PR #291 exposes piece/mate
@@ -412,7 +428,7 @@ Immediate PR sequence:
    move vocabulary remains task-interface structure. Keep the single
    `Generator.__call__` surface, avoid Chess-specific runner paths, and do not
    add any pairwise scoring path to compensate for Chess difficulty.
-2. Continue evidence-led performance work on the direct-batch Digits path under
+3. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
    deeper curricula. PR #277 made accepted evaluation chunking use the same
@@ -421,7 +437,7 @@ Immediate PR sequence:
    performance work should account for runner overhead, gate evaluation,
    checkpoint/progress writes, dynamic physical batch sizing, renderer kernel
    time, and the accepted-evaluation harness before optimizing further.
-3. Revisit console data payload size and restart latency. The current local
+4. Revisit console data payload size and restart latency. The current local
    console payload can be tens of megabytes because materialized Digits result
    views duplicate dense `plot_runs` and `training_history` data, and PR #292
    made generated benchmark preview payloads denser under sample-cardinality
@@ -429,7 +445,7 @@ Immediate PR sequence:
    reducing duplication and summarizing or lazily loading dense training
    histories/generated previews, without hiding in-progress training state or
    accepted evidence.
-4. Refine benchmark-owned reference scaling curves now that the first oracle
+5. Refine benchmark-owned reference scaling curves now that the first oracle
    overlay and integrated single-Cost axis are in place. The current Digits
    `H * W` and Chess legal-move-count references are intentionally dumb
    lower-order baselines. PR #296 projects these reference costs onto the
@@ -443,14 +459,6 @@ Immediate PR sequence:
    cardinality `1` at the benchmark's current 16x16 minimum canvas, so the
    first inference-cost point is `256` rather than a mathematical lower bound
    independent of render-frame policy.
-5. Persist per-rung measured inference compute density in accepted/provisional
-   evaluation evidence. PR #296 can rematerialize existing records by using the
-   run-level maximum inference compute as a conservative density for every
-   observed interval, but that is not the final contract quality bar. The next
-   evidence-format PR should attach measured compute density to each sampled
-   competence point so the Cost integral uses local rung cost instead of a
-   run-level maximum. After that lands, rematerialize existing local result
-   views before judging plots.
 6. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training

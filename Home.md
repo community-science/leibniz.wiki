@@ -338,6 +338,11 @@ Deferred but still relevant:
   evidence exists. Validation should remain a separate score frame from
   Absolute and Relative unless a later PR explicitly defines a combined
   frontier frame.
+- Add richer Chess console affordances after Chess has a generic tensor model
+  path. The sample generator view should eventually render interactive chess
+  boards for FEN-backed samples, and a later model-inspection surface could let
+  users play against submitted Chess models by applying the same fixed move
+  vocabulary and legal-action mask contract.
 - Continue calibrating the training-process benchmark-score estimate against
   accepted evaluation. PR #273 removed the old validation-loss proxy, PR #278
   aligned empty/measured interval scoring, and PR #279 made comparisons use the

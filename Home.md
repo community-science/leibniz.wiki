@@ -80,8 +80,8 @@ console so repeated runs of the same architecture stay distinct by run id and
 checkpoint model key rather than being merged by architecture digest.
 PR #277 removed user-facing training/evaluation/gate sample-count knobs,
 removed sample counts from run identity, renamed recipe-level protocol fields
-to evidence counts, and made accepted Absolute and Relative checkpoint
-evaluation execute through runtime-memory-budgeted physical chunks. PR #278
+to evidence counts, and made accepted checkpoint evaluation execute through
+runtime-memory-budgeted physical chunks. PR #278
 then made accepted evaluation converge per rung instead of using a fixed
 evidence count, generalized free competence to all empty complexity intervals,
 and preserved interval metadata through training estimates, accepted
@@ -163,8 +163,8 @@ so dense generated preview payloads do not fail CI through Node's default
 PR #293 added the first benchmark-owned oracle inference reference curve
 surface: complexity candidates may declare an `oracle_inference_compute`
 metadata record, local result materialization projects those records into
-console `reference_curves`, and the console overlays them on the Absolute
-Score vs Inference Compute plot. The initial reference is deliberately simple:
+console `reference_curves`, and the console overlays them on the Score vs
+Inference Compute plot. The initial reference is deliberately simple:
 Digits uses canvas pixel count (`H * W`) and now emits deterministic reference
 points from sample cardinality `1` through the default inference-cost domain:
 the first point is `log2(1) == 0`, and later points sample canvas sides on the
@@ -200,13 +200,13 @@ continuous perturbations or new stroke definitions; for Chess this currently
 means a benchmark-defined prefix of the mate-in-one representative corpus.
 The score integral treats empty complexity intervals as free competence
 wherever they occur, and measured intervals contribute above-chance sampled
-competence over their recorded request bounds. Accepted Absolute and Relative
-evaluation no longer have a fixed evidence count and no longer use
-training-discovered rung counts as hints. Evaluation samples each rung or
-competition until the configured confidence gate is satisfied, accepted
-frontier selection requires confidence above chance, and accepted checkpoint
-evaluation keeps probing benchmark-owned complexity rungs until it has
-inspected the configured lookahead beyond the current confident frontier.
+competence over their recorded request bounds. Accepted evaluation no longer
+has a fixed evidence count and no longer uses training-discovered rung counts
+as hints. Evaluation samples each rung until the configured confidence gate is
+satisfied, accepted frontier selection requires confidence above chance, and
+accepted checkpoint evaluation keeps probing benchmark-owned complexity rungs
+until it has inspected the configured lookahead beyond the current confident
+frontier.
 Physical batch size remains a runtime execution detail.
 Console result views can now include benchmark-owned reference curves in
 addition to measured/provisional/frontier points. These curves are derived
@@ -270,18 +270,18 @@ improved the selected estimate again to `8.8759` with terminal estimate
 `8.1756`. PR #281 changed the replay schedule to a 50/50 frontier/replay
 curriculum and refreshed replay evidence on every replay batch. The local
 support20 validation run selected gate `285` with training estimate `10.3202`
-and accepted Absolute score `10.8922`, but terminal training state still
+and accepted score `10.8922`, but terminal training state still
 regressed to `8.6119` after later harder-rung training. The remaining training
 question is no longer the immediate roadmap item, but the post-gate-284
-absolute-performance regression is preserved in the backlog.
+accepted-score regression is preserved in the backlog.
 
 Digits training and accepted evaluation now use dynamic physical batch sizing
 when the runtime exposes a fixed device-memory budget. Recipe-level counts are
 runner-owned evidence counts, not exposed user options and not immutable
 physical batch sizes. Physical execution chunks are selected from runtime
 memory budgeting; factual `sample_count` values remain only on evidence
-records, sampled-competence points, throughput records, and competition
-results where they describe rows that actually exist. The runner uses 10% of
+records, sampled-competence points, and throughput records where they describe
+rows that actually exist. The runner uses 10% of
 total GPU memory as the default batch construction budget; if a single sample
 cannot fit under that budget, training can stop as `capacity-limited` rather
 than crashing or pretending to have converged. The default CUDA training run
@@ -292,11 +292,10 @@ exercised this path through frontier rung 18 at `2292x2292`, with score
 PR #277 also renamed durable protocol surfaces that previously implied fixed
 batches: new training protocols use `training_evidence_count` and
 `gate_evidence_count`, checkpoint artifacts and evaluation protocols use
-`evaluation_evidence_count`, and competition protocols use `evidence_count`.
-Observed result records still keep factual `sample_count` where the count is
-part of the evidence itself. New run slugs no longer contain `samples512`, and
-the local architecture manifests under `results/architectures` do not need or
-carry evidence-count settings.
+`evaluation_evidence_count`. Observed result records still keep factual
+`sample_count` where the count is part of the evidence itself. New run slugs no
+longer contain `samples512`, and the local architecture manifests under
+`results/architectures` do not need or carry evidence-count settings.
 
 Repository policy now treats backend-specific terms as runtime-boundary terms:
 `torch`, `cuda`, and `cpu` are banned case-insensitively in Python source
@@ -353,18 +352,19 @@ Constraints to preserve:
   `src/leibniz/benchmarks/digits/benchmark.py` read as a clear benchmark
   implementation with well-named in-file domain sections/classes, not to split
   benchmark-owned internals into multiple Python files.
-- Accepted benchmark evidence lives in evaluation and competition bundles.
-  Leaderboards, frontiers, and console plots are derived views. Training
-  records and checkpoints are local workflow inputs, and tentative training
-  estimates must not be confused with accepted benchmark evidence.
-- Relative score is derived from accepted pairwise competition evidence using
-  deterministic Bradley-Terry fitting. Inference compute is measured evidence,
-  not reconstructed from legacy batches.
-- Logical training, gate, Absolute evaluation, and Relative competition counts
-  are runner-owned evidence counts. They are not user-facing sample-count
-  options, not architecture settings, and not physical batch sizes. Physical
-  batch size is a runtime execution detail selected from memory budgeting and
-  measured in throughput records.
+- Accepted benchmark evidence lives in evaluation bundles. Leaderboards,
+  frontiers, and console plots are derived views. Training records and
+  checkpoints are local workflow inputs, and provisional training estimates
+  must not be confused with accepted benchmark evidence.
+- Score is accepted directly from benchmark evaluation. The old relative
+  pairwise competition/rating frame has been retired; do not reintroduce
+  pairwise scoring machinery unless a future design establishes a new protocol
+  need for it.
+- Logical training, gate, and evaluation counts are runner-owned evidence
+  counts. They are not user-facing sample-count options, not architecture
+  settings, and not physical batch sizes. Physical batch size is a runtime
+  execution detail selected from memory budgeting and measured in throughput
+  records.
 - The local benchmark command surface is `leibniz benchmark train`,
   `leibniz benchmark evaluate`, and `leibniz benchmark publish`. Do not
   reintroduce the old proposal/publication/federation path or the flat result
@@ -451,8 +451,8 @@ Deferred but still relevant:
   mapping, tensor adaptation, accepted-mass scoring, and accuracy diagnostics
   inside the Digits benchmark package.
 - Add validation view materialization and console presentation after validation
-  evidence exists. Validation should remain a separate score frame from
-  Absolute and Relative unless a later PR explicitly defines a combined
+  evidence exists. Validation should remain a separate score frame from the
+  accepted benchmark Score unless a later PR explicitly defines a combined
   frontier frame.
 - Add richer Chess console affordances after the corpus/training path is no
   longer fixture-sized. Static FEN-backed board previews and hover overlays for
@@ -486,19 +486,16 @@ Deferred but still relevant:
   next non-training PRs. PR #280 removed public learning-rate control and fixed
   the immediate plateau/advancement conflation. PR #281 made replay stronger
   and improved support20 selected-checkpoint behavior, but the local run still
-  regressed in absolute performance after gate `284`: the selected
-  checkpoint around gate `285` scored much better than the terminal training
-  state after later harder-rung training. A future evidence-led PR should
-  diagnose why later training damages absolute performance, with candidate
+  regressed in accepted Score after gate `284`: the selected checkpoint around
+  gate `285` scored much better than the terminal training state after later
+  harder-rung training. A future evidence-led PR should diagnose why later
+  training damages retained benchmark performance, with candidate
   directions including rollback/backoff when new-rung training damages global
   competence, replay-aware acceptance, stronger replay scheduling, or a better
   parameter-free optimizer family.
-- Replace embedded accepted evaluation bundles inside Relative competition
-  bundles with digest/path references once the reference contract is clear, so
-  each competition does not duplicate large Absolute evidence.
 - Keep profiling no-op evaluation on clean result checkouts. Remaining fixed
   cost should come from accepted evidence discovery, summary parsing,
-  Bradley-Terry fitting, and view transport rather than legacy recomputation.
+  score materialization, and view transport rather than legacy recomputation.
 - Extend the existing `leibniz benchmark profile` surface with NVIDIA system
   and kernel profiling options (`nsys` and `ncu`) when deeper GPU diagnosis is
   needed. Keep this as a general benchmark profiling capability rather than
@@ -601,7 +598,7 @@ Design constraints for the active migration:
   core-defined validation/evaluation objects and records.
 - Downloaded or parsed real-world data must be reproducible: declare source,
   version/split, digest/checksum, and parser/adaptation identity.
-- Validation scores should not affect Absolute or Relative frontier status
+- Validation scores should not affect accepted benchmark Score frontier status
   unless a new score frame is explicitly defined.
 - Avoid compatibility layers for old JSON-authoritative benchmark behavior once
   a benchmark has migrated. During transition, cross-check generated JSON

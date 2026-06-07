@@ -109,11 +109,12 @@ training estimates are materialized as `provisional` scores, and
 capacity-limited evaluation scores are also tagged `provisional` through
 `evaluation_protocol.score_status` so they remain inspectable without entering
 accepted leaderboards or frontiers. PR #283 then made benchmark-owned
-complexity spacing explicit, set Digits to `0.1` log2-cardinality windows,
-renamed the public curriculum/generation contract from legacy terminology
-to `ComplexityRequest`, `ComplexityValue`, and `ComplexityCandidate`, and moved
-training replay score updates onto direct sampled-competence records without
-materializing per-sample measurement records on the hot path. PR #284 then
+complexity spacing explicit, initially set Digits to dense log2-cardinality
+windows, renamed the public curriculum/generation contract from legacy
+terminology to `ComplexityRequest`, `ComplexityValue`, and
+`ComplexityCandidate`, and moved training replay score updates onto direct
+sampled-competence records without materializing per-sample measurement records
+on the hot path. PR #284 then
 made accepted evaluation independent of training curriculum history: checkpoint
 records no longer carry `evaluation_rung_count`, accepted evaluation starts
 from the benchmark-owned complexity curriculum, and it continues until
@@ -144,16 +145,22 @@ legal and target/correct destinations, and browser smoke coverage for console
 dropdown background/menu-item theme consistency.
 PR #289 then broadened the mate-in-one corpus so every legal-move-count
 complexity class from `2` through `33` is represented by at least one
-rules-validated FEN position, including an exact two-legal-move position.
+rules-validated FEN position, including an exact two-legal-move position. The
+active follow-up replaces runner-imposed fixed request windows with a
+benchmark-owned ordered complexity schedule: Digits starts at `log2(10)` and
+walks the finite cardinalities it can actually construct, while Chess walks
+its supported legal-move counts directly.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
 through `ComplexityRequest`, `ComplexityValue`, and `ComplexityCandidate`.
-Benchmarks own how to realize concrete complexity classes inside requested
-complexity windows, and Digits currently defaults to `0.1` windows. The score
-integral treats empty complexity intervals as free competence wherever they
-occur, and measured intervals contribute above-chance sampled competence over
-their recorded request bounds. Accepted Absolute and Relative evaluation no
+Benchmarks own their ordered complexity schedules and how to realize concrete
+complexity candidates. Digits supports a natural finite-cardinality ladder
+rooted at the ten canonical labels and increasing by constructible affine
+transform counts; Chess supports exact legal-move-count cardinalities from its
+corpus. The score integral treats empty complexity intervals as free competence
+wherever they occur, and measured intervals contribute above-chance sampled
+competence over their recorded request bounds. Accepted Absolute and Relative evaluation no
 longer have a fixed evidence count and no longer use training-discovered rung
 counts as hints. Evaluation samples each rung or competition until the
 configured confidence gate is satisfied, accepted frontier selection requires
@@ -324,14 +331,15 @@ Constraints to preserve:
 Immediate PR sequence:
 
 1. Improve Chess corpus construction quality and rerun local train/evaluate
-   smoke coverage against the expanded ladder. PR #289 provides contiguous
-   fixture coverage from `2` through `33`, but several low-count positions are
-   synthetic. The next Chess PR should decide whether to keep one position per
-   count, add multiple positions per count for generalization, and/or introduce
-   a deterministic benchmark-owned construction that can cover requested
-   legal-move-count cardinalities without relying on ad hoc FEN literals. Keep
-   the single `Generator.__call__` surface and avoid Chess-specific runner
-   paths.
+   smoke coverage against the expanded ladder and benchmark-owned complexity
+   schedule. PR #289 provides contiguous fixture coverage from `2` through
+   `33`, but several low-count positions are synthetic and the current schedule
+   can only expose the finite set of corpus-supported cardinalities. The next
+   Chess PR should decide whether to keep one position per count, add multiple
+   positions per count for generalization, and/or introduce a deterministic
+   benchmark-owned construction that can cover requested legal-move-count
+   cardinalities without relying on ad hoc FEN literals. Keep the single
+   `Generator.__call__` surface and avoid Chess-specific runner paths.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
@@ -390,11 +398,12 @@ Deferred but still relevant:
   interactive and could add a model-inspection surface that lets users play
   against submitted Chess models by applying the same fixed move vocabulary and
   legal-action mask contract.
-- Revisit fixed-width complexity windows once Chess is trainable. Digits uses
-  dense `0.1` log2-cardinality windows, but Chess naturally exposes sparse
-  exact cardinalities such as legal move counts. A future cleanup may let
-  benchmarks enumerate concrete complexity candidates directly instead of
-  forcing every benchmark through evenly spaced request windows.
+- Revisit how score integration should interpolate between benchmark-owned
+  complexity schedule points after Chess is trainable. Digits and Chess now
+  enumerate concrete candidates directly instead of being forced through
+  evenly spaced request windows, but accepted scoring may still need clearer
+  policy for sparse regions, dense synthetic ladders, and later benchmarks
+  whose supported complexities are not integer cardinalities.
 - Continue calibrating the training-process benchmark-score estimate against
   accepted evaluation. PR #273 removed the old validation-loss proxy, PR #278
   aligned empty/measured interval scoring, and PR #279 made comparisons use the

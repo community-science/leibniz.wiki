@@ -160,7 +160,7 @@ not the complexity cardinality being integrated. The console web test harness
 also now uses the same explicit console-data payload buffer as the Vite plugin
 so dense generated preview payloads do not fail CI through Node's default
 `spawnSync` buffer.
-PR #293 adds the first benchmark-owned oracle inference reference curve
+PR #293 added the first benchmark-owned oracle inference reference curve
 surface: complexity candidates may declare an `oracle_inference_compute`
 metadata record, local result materialization projects those records into
 console `reference_curves`, and the console overlays them on the Absolute
@@ -181,15 +181,16 @@ remain determined only by measured, frontier, and provisional model points.
 Plotted overlays are clipped to the chart frame, so oracle reference lines do
 not spill into chart margins when the current axis domain cuts through them.
 
-Current state: the complexity and accepted-evaluation convergence contracts
-are in `main`. The shared curriculum coordinate is log2 sample cardinality,
-exposed through `ComplexityRequest`, `ComplexityValue`, and
-`ComplexityCandidate`. Benchmarks own their ordered complexity schedules and
-how to realize concrete complexity candidates. Digits treats cardinality as
-the number of possible generated digit image/label pairs available at the
-rung; its ten-label output head remains fixed benchmark-private task
-structure. Chess treats cardinality as the number of possible generated
-board/target-distribution samples available at the rung; its global UCI move
+Current state: the complexity, accepted-evaluation convergence, provisional
+score, and oracle-reference contracts are in `main`. The shared curriculum
+coordinate is log2 sample cardinality, exposed through `ComplexityRequest`,
+`ComplexityValue`, and `ComplexityCandidate`. Benchmarks own their ordered
+complexity schedules and how to realize concrete complexity candidates. Digits
+treats cardinality as the number of possible generated digit image/label pairs
+available at the rung; its ten-label output head remains fixed
+benchmark-private task structure. Chess treats cardinality as the number of
+possible generated board/target-distribution samples available at the rung;
+its global UCI move
 vocabulary and per-position legal move set remain fixed benchmark-private task
 structure. Legal move counts are still useful Chess metadata for reviewing the
 corpus, but they are not the score-integral cardinality. Seeds sample states
@@ -411,7 +412,11 @@ Immediate PR sequence:
    references are intentionally dumb lower-order baselines. Future work should
    decide whether benchmarks need multiple named reference curves, whether
    reference curves should include training-compute analogues, and how to
-   present them without implying that they are accepted measurements.
+   present them without implying that they are accepted measurements. For
+   Digits specifically, revisit the low-cost end of the curve: PR #293 anchors
+   cardinality `1` at the benchmark's current 16x16 minimum canvas, so the
+   first inference-cost point is `256` rather than a mathematical lower bound
+   independent of render-frame policy.
 5. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training

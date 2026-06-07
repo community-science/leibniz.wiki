@@ -149,7 +149,12 @@ rules-validated FEN position, including an exact two-legal-move position. PR
 #290 then replaced runner-imposed fixed request windows with a benchmark-owned
 ordered complexity schedule: Digits starts at `log2(10)` and walks the finite
 cardinalities it can actually construct, while Chess walks its supported
-legal-move counts directly.
+legal-move counts directly. PR #291 then made Chess representative quality an
+explicit benchmark contract: each legal-move-count candidate records its
+benchmark-defined representative FEN, target policy, legal-move piece symbols,
+mate-move piece symbols, and mate count; the benchmark validates one
+representative per cardinality and enforces ladder-level piece/mate motif
+coverage.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
@@ -158,7 +163,11 @@ Benchmarks own their ordered complexity schedules and how to realize concrete
 complexity candidates. Digits supports a natural finite-cardinality ladder
 rooted at the ten canonical labels and increasing by constructible affine
 transform counts; Chess supports exact legal-move-count cardinalities from its
-corpus. Seeds sample states from those finite benchmark-owned spaces: for
+corpus, with one benchmark-defined representative position per supported
+cardinality. Chess representative metadata now exposes the representative FEN,
+target policy, legal-move piece symbols, mate-move piece symbols, and mate
+move count so corpus quality can be reviewed without teaching the runner Chess
+semantics. Seeds sample states from those finite benchmark-owned spaces: for
 Digits this currently means digit identity and affine transform index, not
 off-grid continuous perturbations or new stroke definitions. The score
 integral treats empty complexity intervals as free competence wherever they
@@ -333,18 +342,17 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Tighten Chess representative quality while keeping one benchmark-defined
+1. Improve the actual Chess representatives while keeping one benchmark-defined
    position per legal-move cardinality. PR #289 provides contiguous fixture
-   coverage from `2` through `33`, and PR #290 makes those corpus-supported
-   cardinalities the schedule the generic runner sees. The current PR direction
-   is to make each representative declare its legal-move and mate-move piece
-   coverage, enforce ladder-level motif coverage, and rerun local train/evaluate
-   smoke coverage against the expanded schedule. Keep the single
-   `Generator.__call__` surface and avoid Chess-specific runner paths. After
-   that lands, the next Chess step should improve the actual representatives:
+   coverage from `2` through `33`, PR #290 makes those cardinalities the
+   benchmark-owned schedule, and PR #291 exposes piece/mate motif metadata for
+   each representative. The next Chess PR should use that review surface to
    reduce obviously synthetic low-count positions, broaden target-piece motifs
-   beyond queen-heavy mates, and consider deterministic construction only if it
-   can preserve the one-representative-per-cardinality contract cleanly.
+   beyond queen-heavy mates where feasible, and rerun local train/evaluate
+   smoke coverage against the curated ladder. Deterministic construction
+   remains a later option only if it can preserve the
+   one-representative-per-cardinality contract cleanly. Keep the single
+   `Generator.__call__` surface and avoid Chess-specific runner paths.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise

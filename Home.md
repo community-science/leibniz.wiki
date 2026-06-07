@@ -160,6 +160,15 @@ not the complexity cardinality being integrated. The console web test harness
 also now uses the same explicit console-data payload buffer as the Vite plugin
 so dense generated preview payloads do not fail CI through Node's default
 `spawnSync` buffer.
+PR #293 adds the first benchmark-owned oracle inference reference curve
+surface: complexity candidates may declare an `oracle_inference_compute`
+metadata record, local result materialization projects those records into
+console `reference_curves`, and the console overlays them on the Absolute
+Score vs Inference Compute plot. The initial reference is deliberately simple:
+Digits uses canvas pixel count (`H * W`), and Chess uses the maximum legal move
+count across the representative samples in the candidate. Inference Compute is
+now the default and first x-axis selector because these oracle curves are
+meant to make scaling against measured inference cost visually inspectable.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 sample cardinality,
@@ -187,6 +196,11 @@ frontier selection requires confidence above chance, and accepted checkpoint
 evaluation keeps probing benchmark-owned complexity rungs until it has
 inspected the configured lookahead beyond the current confident frontier.
 Physical batch size remains a runtime execution detail.
+Console result views can now include benchmark-owned reference curves in
+addition to measured/provisional/frontier points. These curves are derived
+views, not accepted evidence, and should remain benchmark-owned metadata
+projected through generic result materialization rather than runner-side
+knowledge about Digits or Chess.
 
 The runner has one generator call surface. Training requests metadata-free
 tensors through `Generator.__call__`; evidence, result materialization, and
@@ -381,7 +395,13 @@ Immediate PR sequence:
    reducing duplication and summarizing or lazily loading dense training
    histories/generated previews, without hiding in-progress training state or
    accepted evidence.
-4. Revisit the training-progress console presentation now that the GPU-native
+4. Refine benchmark-owned reference scaling curves once the first oracle
+   overlay is in place. The current Digits `H * W` and Chess legal-move-count
+   references are intentionally dumb lower-order baselines. Future work should
+   decide whether benchmarks need multiple named reference curves, whether
+   reference curves should include training-compute analogues, and how to
+   present them without implying that they are accepted measurements.
+5. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training
    compute and inference compute depend on actual dynamically sized batches, PR
@@ -393,7 +413,7 @@ Immediate PR sequence:
    capacity-limited stop states, evidence counts, physical throughput sample
    counts, accepted-only rungs, and provisional evaluation scores are clear in
    the console view.
-5. Rename or split `src/leibniz/observation_generation.py` only after the
+6. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is broader
    than the remaining contents, but a rename should follow the stable concepts
    that emerge from the generator cleanup rather than introduce churn during

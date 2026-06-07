@@ -145,11 +145,11 @@ legal and target/correct destinations, and browser smoke coverage for console
 dropdown background/menu-item theme consistency.
 PR #289 then broadened the mate-in-one corpus so every legal-move-count
 complexity class from `2` through `33` is represented by at least one
-rules-validated FEN position, including an exact two-legal-move position. The
-active follow-up replaces runner-imposed fixed request windows with a
-benchmark-owned ordered complexity schedule: Digits starts at `log2(10)` and
-walks the finite cardinalities it can actually construct, while Chess walks
-its supported legal-move counts directly.
+rules-validated FEN position, including an exact two-legal-move position. PR
+#290 then replaced runner-imposed fixed request windows with a benchmark-owned
+ordered complexity schedule: Digits starts at `log2(10)` and walks the finite
+cardinalities it can actually construct, while Chess walks its supported
+legal-move counts directly.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
@@ -158,9 +158,12 @@ Benchmarks own their ordered complexity schedules and how to realize concrete
 complexity candidates. Digits supports a natural finite-cardinality ladder
 rooted at the ten canonical labels and increasing by constructible affine
 transform counts; Chess supports exact legal-move-count cardinalities from its
-corpus. The score integral treats empty complexity intervals as free competence
-wherever they occur, and measured intervals contribute above-chance sampled
-competence over their recorded request bounds. Accepted Absolute and Relative evaluation no
+corpus. Seeds sample states from those finite benchmark-owned spaces: for
+Digits this currently means digit identity and affine transform index, not
+off-grid continuous perturbations or new stroke definitions. The score
+integral treats empty complexity intervals as free competence wherever they
+occur, and measured intervals contribute above-chance sampled competence over
+their recorded request bounds. Accepted Absolute and Relative evaluation no
 longer have a fixed evidence count and no longer use training-discovered rung
 counts as hints. Evaluation samples each rung or competition until the
 configured confidence gate is satisfied, accepted frontier selection requires
@@ -333,12 +336,13 @@ Immediate PR sequence:
 1. Improve Chess corpus construction quality and rerun local train/evaluate
    smoke coverage against the expanded ladder and benchmark-owned complexity
    schedule. PR #289 provides contiguous fixture coverage from `2` through
-   `33`, but several low-count positions are synthetic and the current schedule
-   can only expose the finite set of corpus-supported cardinalities. The next
-   Chess PR should decide whether to keep one position per count, add multiple
-   positions per count for generalization, and/or introduce a deterministic
-   benchmark-owned construction that can cover requested legal-move-count
-   cardinalities without relying on ad hoc FEN literals. Keep the single
+   `33`, and PR #290 makes those corpus-supported cardinalities the schedule
+   the generic runner sees. Several low-count positions are still synthetic,
+   and one position per legal-move count is unlikely to be enough to measure
+   Chess generalization. The next Chess PR should decide whether to add
+   multiple positions per count, introduce deterministic benchmark-owned
+   construction that can cover requested legal-move-count cardinalities without
+   relying on ad hoc FEN literals, or do both. Keep the single
    `Generator.__call__` surface and avoid Chess-specific runner paths.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state

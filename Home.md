@@ -131,6 +131,12 @@ fixed board tensors and target vectors over the global UCI move vocabulary for
 training/evaluation. The runner no longer requires every benchmark to expose
 Digits-specific materialization/formation concepts, while Digits remains a
 variable-shape materialized benchmark that requires a scale contract.
+The current Chess corpus PR expands the seed into a small KQK mate-in-one
+corpus across multiple legal-move-count complexity classes, validates legal
+moves and mate targets through the rules engine, adds a simple checked-in
+Chess architecture, preserves declared FEN observation ids in measurement
+evidence, and makes finite sparse curricula stop cleanly in training and
+accepted evaluation.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
@@ -163,7 +169,10 @@ metadata previews expose FEN-backed samples, and runtime generation exposes
 fixed `18x8x8` board tensors plus target vectors over the global UCI move
 vocabulary. Core runner code should continue treating Digits image formation
 as one benchmark implementation of the tensor sample path, not as the shape of
-the benchmark protocol.
+the benchmark protocol. Finite sparse benchmarks such as Chess may exhaust
+their benchmark-owned complexity candidates before the accepted-evaluation
+lookahead is satisfied; that should be a clean end of the available curriculum,
+not a runtime failure.
 
 PR #276 made training convergence score-based with a default
 `rung_competence_threshold` of `0.01`; PR #280 restored the default threshold
@@ -298,16 +307,15 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Expand Chess from a seeded fixture into a small but real mate-in-one
-   benchmark corpus. Keep the global UCI output vocabulary fixed, generate
-   per-position legal move metadata for masks/inspection, validate mate-in-one
-   targets through the rules engine, and cover multiple legal-move-count
-   complexity classes. The implementation should continue using the single
-   `Generator.__call__` sample generation surface for both metadata previews
-   and runtime tensors; do not add a Chess-specific runner path. The exit
-   condition is that at least one simple checked-in Chess architecture can
-   train/evaluate through several complexity candidates with interpretable
-   provisional or accepted scoring behavior.
+1. Broaden Chess beyond the tiny handpicked KQK corpus while keeping the
+   benchmark implementation readable. The next corpus/modeling pass should add
+   more mate-in-one positions across legal-move-count classes, preferably from
+   a deterministic benchmark-owned construction or curated source rather than
+   ad hoc FEN literals; exercise more than one simple architecture; and inspect
+   whether the global UCI output vocabulary plus per-position legal-move
+   metadata is enough for useful training or whether a generic legal-action
+   mask/loss concept is needed. Keep the single `Generator.__call__` surface
+   and avoid Chess-specific runner paths.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise

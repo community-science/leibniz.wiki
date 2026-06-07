@@ -164,8 +164,7 @@ PR #293 added the first benchmark-owned oracle inference reference curve
 surface: complexity candidates may declare an `oracle_inference_compute`
 metadata record, local result materialization projects those records into
 console `reference_curves`, and the console overlays them on the Score vs Cost
-plot. The current Cost axis is measured max inference compute. The initial
-reference is deliberately simple:
+plot. The initial reference is deliberately simple:
 Digits uses canvas pixel count (`H * W`) and now emits deterministic reference
 points from sample cardinality `1` through the default inference-cost domain:
 the first point is `log2(1) == 0`, and later points sample canvas sides on the
@@ -186,17 +185,18 @@ retired. The console keeps a single vertical `Score` axis label and no longer
 has a vertical-axis selector.
 PR #295 then applied the same bet to the horizontal axis: benchmark result
 views no longer publish `cost_axes`, the console no longer has an x-axis
-selector, and the single visible horizontal axis is `Cost`. For now `Cost` is
-the existing measured max inference compute value; changing that underlying
-metric is intentionally left for a later PR.
-PR #296 proposes that later metric change: keep the single visible `Cost` axis
-but define it as compute integrated over observed complexity intervals. The
-initial basis is competence-independent and uses current measured
+selector, and the single visible horizontal axis is `Cost`.
+PR #296 then changed the Cost metric itself: the single visible `Cost` axis is
+now compute integrated over observed complexity intervals. The initial basis is
+competence-independent and uses current measured
 `inference_compute` as the per-sample density source, multiplied by an explicit
 32-bit operation length. This preserves raw inference compute as resource
-detail while making the plotted x-coordinate a bit-op cost integral. A later
-PR should improve the density source by persisting per-rung measured compute
-instead of reusing the run-level maximum as a conservative density.
+detail while making the plotted x-coordinate a bit-op cost integral. Oracle
+reference curves are projected onto the same integrated axis as cumulative
+cost over their successive complexity intervals. Existing result views must be
+rematerialized after this contract change; stale views can otherwise show
+measured model points on the old raw-inference scale while oracle curves are
+on the integrated Cost scale.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
 score, oracle-reference, single-Score, and single-Cost contracts are in
@@ -429,20 +429,29 @@ Immediate PR sequence:
    reducing duplication and summarizing or lazily loading dense training
    histories/generated previews, without hiding in-progress training state or
    accepted evidence.
-4. Refine benchmark-owned reference scaling curves once the first oracle
-   overlay and single-Cost axis are in place. The current Digits `H * W` and
-   Chess legal-move-count references are intentionally dumb lower-order
-   baselines. If PR #296 lands, these reference costs are projected onto the
+4. Refine benchmark-owned reference scaling curves now that the first oracle
+   overlay and integrated single-Cost axis are in place. The current Digits
+   `H * W` and Chess legal-move-count references are intentionally dumb
+   lower-order baselines. PR #296 projects these reference costs onto the
    integrated Cost axis by treating oracle inference compute as a per-sample
-   density; future work should decide whether benchmarks need multiple named
-   reference curves, whether reference curves should include training-compute
-   analogues, how the single Cost metric should be named internally, and how to
-   present reference curves without implying that they are accepted measurements. For
+   density and accumulating over adjacent complexity intervals. Future work
+   should decide whether benchmarks need multiple named reference curves,
+   whether reference curves should include training-compute analogues, how the
+   single Cost metric should be named internally, and how to present reference
+   curves without implying that they are accepted measurements. For
    Digits specifically, revisit the low-cost end of the curve: PR #293 anchors
    cardinality `1` at the benchmark's current 16x16 minimum canvas, so the
    first inference-cost point is `256` rather than a mathematical lower bound
    independent of render-frame policy.
-5. Revisit the training-progress console presentation now that the GPU-native
+5. Persist per-rung measured inference compute density in accepted/provisional
+   evaluation evidence. PR #296 can rematerialize existing records by using the
+   run-level maximum inference compute as a conservative density for every
+   observed interval, but that is not the final contract quality bar. The next
+   evidence-format PR should attach measured compute density to each sampled
+   competence point so the Cost integral uses local rung cost instead of a
+   run-level maximum. After that lands, rematerialize existing local result
+   views before judging plots.
+6. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training
    compute and inference compute depend on actual dynamically sized batches, PR
@@ -454,7 +463,7 @@ Immediate PR sequence:
    capacity-limited stop states, evidence counts, physical throughput sample
    counts, accepted-only rungs, and provisional evaluation scores are clear in
    the console view.
-6. Rename or split `src/leibniz/observation_generation.py` only after the
+7. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is broader
    than the remaining contents, but a rename should follow the stable concepts
    that emerge from the generator cleanup rather than introduce churn during

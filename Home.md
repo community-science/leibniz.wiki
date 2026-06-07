@@ -163,16 +163,14 @@ so dense generated preview payloads do not fail CI through Node's default
 PR #293 added the first benchmark-owned oracle inference reference curve
 surface: complexity candidates may declare an `oracle_inference_compute`
 metadata record, local result materialization projects those records into
-console `reference_curves`, and the console overlays them on the Score vs
-Inference Compute plot. The initial reference is deliberately simple:
+console `reference_curves`, and the console overlays them on the Score vs Cost
+plot. The current Cost axis is measured max inference compute. The initial
+reference is deliberately simple:
 Digits uses canvas pixel count (`H * W`) and now emits deterministic reference
 points from sample cardinality `1` through the default inference-cost domain:
 the first point is `log2(1) == 0`, and later points sample canvas sides on the
 4-pixel lattice and derive score from finite affine capacity. Chess uses the
 maximum legal move count across the representative samples in the candidate.
-Inference Compute is now the default and first x-axis selector because these
-oracle curves are meant to make scaling against measured inference cost
-visually inspectable.
 Materialization now emits benchmark result views for known benchmarks even
 when there are no model runs yet, so the console can show reference-only plots
 instead of an empty model-results state.
@@ -186,10 +184,15 @@ pairwise competition bundles, Bradley-Terry fitting, relative frontier
 confidence, relative evaluation discovery, `score_axes`, and `score_views` are
 retired. The console keeps a single vertical `Score` axis label and no longer
 has a vertical-axis selector.
+PR #295 then applied the same bet to the horizontal axis: benchmark result
+views no longer publish `cost_axes`, the console no longer has an x-axis
+selector, and the single visible horizontal axis is `Cost`. For now `Cost` is
+the existing measured max inference compute value; changing that underlying
+metric is intentionally left for a later PR.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
-score, oracle-reference, and single-Score contracts are in `main`. The shared
-curriculum coordinate is log2 sample cardinality, exposed through
+score, oracle-reference, single-Score, and single-Cost contracts are in
+`main`. The shared curriculum coordinate is log2 sample cardinality, exposed through
 `ComplexityRequest`, `ComplexityValue`, and `ComplexityCandidate`. Benchmarks
 own their ordered complexity schedules and how to realize concrete complexity
 candidates. Digits treats cardinality as the number of possible generated
@@ -415,11 +418,13 @@ Immediate PR sequence:
    histories/generated previews, without hiding in-progress training state or
    accepted evidence.
 4. Refine benchmark-owned reference scaling curves once the first oracle
-   overlay is in place. The current Digits `H * W` and Chess legal-move-count
-   references are intentionally dumb lower-order baselines. Future work should
-   decide whether benchmarks need multiple named reference curves, whether
-   reference curves should include training-compute analogues, and how to
-   present them without implying that they are accepted measurements. For
+   overlay and single-Cost axis are in place. The current Digits `H * W` and
+   Chess legal-move-count references are intentionally dumb lower-order
+   baselines, and the current Cost metric is still measured max inference
+   compute. Future work should decide whether the single Cost metric should be
+   renamed internally, whether benchmarks need multiple named reference curves,
+   whether reference curves should include training-compute analogues, and how
+   to present them without implying that they are accepted measurements. For
    Digits specifically, revisit the low-cost end of the curve: PR #293 anchors
    cardinality `1` at the benchmark's current 16x16 minimum canvas, so the
    first inference-cost point is `256` rather than a mathematical lower bound

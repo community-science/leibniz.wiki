@@ -222,6 +222,10 @@ addition to measured/provisional/frontier points. These curves are derived
 views, not accepted evidence, and should remain benchmark-owned metadata
 projected through generic result materialization rather than runner-side
 knowledge about Digits or Chess.
+After PR #295, the next active step remains Chess corpus quality under the
+merged single-Score and single-Cost contracts: improve the representative
+ladder itself without changing the generic runner or reintroducing relative
+scoring.
 
 The runner has one generator call surface. Training requests metadata-free
 tensors through `Generator.__call__`; evidence, result materialization, and

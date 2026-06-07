@@ -281,15 +281,17 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Add a non-Digits fixture benchmark that exercises the same log2-scaled
-   complexity interval contract without depending on image fields or Digits'
-   affine-grid cardinality. Use it to remove remaining Digits-only assumptions
-   from runner, result materialization, and console code. The PR should prove
-   the runner can request a benchmark-declared complexity interval and receive
-   either samples in that interval or an empty sample set, with the benchmark
-   owning how that complexity class is realized for its domain. This is now the
-   highest-value protocol check because PR #284 made accepted evaluation use
-   only benchmark-owned evaluation evidence.
+1. Generalize the tensor benchmark path so Chess can become trainable without
+   pretending to be an image/materialization benchmark. The seeded Chess
+   benchmark now defines a fixed UCI outcome vocabulary, per-position legal
+   move sets, mate-in-one target distributions, and legal-move-count
+   complexity classes. The next PR should define the clean generic tensor
+   contract for benchmark samples: benchmark-owned state tensors, fixed finite
+   output vocabulary, per-sample available outcome ids for legal action masks,
+   target distributions over accepted outcomes, and resource measurement that
+   does not depend on Digits' field/materialization/formation concepts. Digits
+   image formation should become one implementation of that generic tensor
+   path, not the shape of the core runner API.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise

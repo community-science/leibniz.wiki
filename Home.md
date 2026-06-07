@@ -124,7 +124,13 @@ Digits-shaped: it declares a fixed finite UCI move vocabulary, per-position
 available legal moves, mate-in-one target distributions, and
 `log2(legal_move_count)` complexity candidates. It also made console generated
 sample rendering tolerate text-backed/non-image samples instead of assuming
-every sample has `field_shape` and `image_data_url`.
+every sample has `field_shape` and `image_data_url`. PR #286 then made Chess
+exercise the generic tensor sample path: the existing `Generator.__call__`
+surface can now return FEN-backed metadata for inspection or runtime-backed
+fixed board tensors and target vectors over the global UCI move vocabulary for
+training/evaluation. The runner no longer requires every benchmark to expose
+Digits-specific materialization/formation concepts, while Digits remains a
+variable-shape materialized benchmark that requires a scale contract.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
@@ -152,13 +158,12 @@ generated states as an intermediate artifact. Training estimates use the same
 sampled-competence semantics as accepted evaluation, but replay/gate updates
 now compute the sampled record directly from predictions so score estimation
 does not allocate per-sample measurement records on the training hot path.
-The active Chess tensor work generalizes that same generator call surface
-without adding a second benchmark-facing API: Chess can expose FEN-backed
-metadata for inspection and runtime-backed fixed board tensors with target
-vectors over the global UCI move vocabulary for training/evaluation. Core
-runner code should continue treating Digits image formation as one benchmark
-implementation of the tensor sample path, not as the shape of the benchmark
-protocol.
+Chess now uses that same generator call surface for both metadata and tensors:
+metadata previews expose FEN-backed samples, and runtime generation exposes
+fixed `18x8x8` board tensors plus target vectors over the global UCI move
+vocabulary. Core runner code should continue treating Digits image formation
+as one benchmark implementation of the tensor sample path, not as the shape of
+the benchmark protocol.
 
 PR #276 made training convergence score-based with a default
 `rung_competence_threshold` of `0.01`; PR #280 restored the default threshold
@@ -293,14 +298,16 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Land the generic tensor sample path for Chess without adding another public
-   benchmark API. PR #285 proved the metadata side of the contract for Chess;
-   the active follow-up should make Chess mate-in-one expose a real board-state
-   tensor and fixed move-vocabulary target vector through `Generator.__call__`,
-   while preserving Digits as a runtime-backed implementation of the same
-   operation. The exit condition is a fixture-scale Chess runner smoke test
-   using a fixed board tensor architecture, plus tests that confirm metadata
-   previews and metadata-free tensor batches share the same generation path.
+1. Expand Chess from a seeded fixture into a small but real mate-in-one
+   benchmark corpus. Keep the global UCI output vocabulary fixed, generate
+   per-position legal move metadata for masks/inspection, validate mate-in-one
+   targets through the rules engine, and cover multiple legal-move-count
+   complexity classes. The implementation should continue using the single
+   `Generator.__call__` sample generation surface for both metadata previews
+   and runtime tensors; do not add a Chess-specific runner path. The exit
+   condition is that at least one simple checked-in Chess architecture can
+   train/evaluate through several complexity candidates with interpretable
+   provisional or accepted scoring behavior.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
@@ -347,17 +354,11 @@ Deferred but still relevant:
   evidence exists. Validation should remain a separate score frame from
   Absolute and Relative unless a later PR explicitly defines a combined
   frontier frame.
-- Add richer Chess console affordances after Chess has a generic tensor model
-  path. The sample generator view should eventually render interactive chess
-  boards for FEN-backed samples, and a later model-inspection surface could let
-  users play against submitted Chess models by applying the same fixed move
-  vocabulary and legal-action mask contract.
-- Expand Chess beyond the single seeded mate-in-one FEN only after the tensor
-  sample contract is settled. The next corpus work should add positions across
-  legal-move-count complexity classes, validate legal moves and mate-in-one
-  targets through the rules engine, and keep the global UCI output vocabulary
-  fixed while per-sample `available_outcome_ids` supplies the legal-action
-  mask.
+- Add richer Chess console affordances after the corpus/training path is no
+  longer fixture-sized. The sample generator view should eventually render
+  interactive chess boards for FEN-backed samples, and a later model-inspection
+  surface could let users play against submitted Chess models by applying the
+  same fixed move vocabulary and legal-action mask contract.
 - Revisit fixed-width complexity windows once Chess is trainable. Digits uses
   dense `0.1` log2-cardinality windows, but Chess naturally exposes sparse
   exact cardinalities such as legal move counts. A future cleanup may let

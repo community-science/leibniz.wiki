@@ -136,6 +136,9 @@ multiple legal-move-count complexity classes, validates legal moves and mate
 targets through the rules engine, adds a simple checked-in Chess architecture,
 preserves declared FEN observation ids in measurement evidence, and makes
 finite sparse curricula stop cleanly in training and accepted evaluation.
+The current Chess console preview PR renders those FEN-backed samples as
+benchmark-owned static SVG board images in `image_data_url`, while preserving
+the text metadata and keeping the console display generic.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
@@ -166,14 +169,16 @@ does not allocate per-sample measurement records on the training hot path.
 Chess now uses that same generator call surface for both metadata and tensors:
 metadata previews expose FEN-backed samples, and runtime generation exposes
 fixed `18x8x8` board tensors plus target vectors over the global UCI move
-vocabulary. The current corpus spans legal move counts `18`, `23`, `24`,
-`28`, `32`, and `33`, and the checked-in linear fixture has completed local
-train/evaluate smoke coverage. Core runner code should continue treating
-Digits image formation as one benchmark implementation of the tensor sample
-path, not as the shape of the benchmark protocol. Finite sparse benchmarks
-such as Chess may exhaust their benchmark-owned complexity candidates before
-the accepted-evaluation lookahead is satisfied; that should be a clean end of
-the available curriculum, not a runtime failure.
+vocabulary. Chess console previews now also expose a deterministic static board
+image derived from the declared FEN, without adding Chess-specific browser
+logic. The current corpus spans legal move counts `18`, `23`, `24`, `28`,
+`32`, and `33`, and the checked-in linear fixture has completed local
+train/evaluate smoke coverage. Core runner code should continue treating Digits
+image formation as one benchmark implementation of the tensor sample path, not
+as the shape of the benchmark protocol. Finite sparse benchmarks such as Chess
+may exhaust their benchmark-owned complexity candidates before the
+accepted-evaluation lookahead is satisfied; that should be a clean end of the
+available curriculum, not a runtime failure.
 
 PR #276 made training convergence score-based with a default
 `rung_competence_threshold` of `0.01`; PR #280 restored the default threshold
@@ -308,7 +313,14 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Broaden Chess beyond the tiny handpicked KQK corpus while keeping the
+1. Land Chess board-state preview images in the console. FEN-backed Chess
+   samples should include deterministic benchmark-owned SVG board previews
+   through the existing generic `image_data_url` sample field, with text
+   metadata still available for inspection and without adding a Chess-specific
+   console rendering path. Exit criteria: console transport tests cover the
+   image data URL, Python sample-preview tests decode the SVG and verify the
+   board contents, and the browser console smoke tests still pass.
+2. Broaden Chess beyond the tiny handpicked KQK corpus while keeping the
    benchmark implementation readable. The next corpus/modeling pass should add
    more mate-in-one positions across legal-move-count classes, preferably from
    a deterministic benchmark-owned construction or curated source rather than
@@ -317,7 +329,7 @@ Immediate PR sequence:
    metadata is enough for useful training or whether a generic legal-action
    mask/loss concept is needed. Keep the single `Generator.__call__` surface
    and avoid Chess-specific runner paths.
-2. Continue evidence-led performance work on the direct-batch Digits path under
+3. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. PR #275 removed the known full-state
    precompute bottleneck, and PR #276 made lower competence thresholds exercise
    deeper curricula. PR #277 made accepted evaluation chunking use the same
@@ -326,7 +338,7 @@ Immediate PR sequence:
    performance work should account for runner overhead, gate evaluation,
    checkpoint/progress writes, dynamic physical batch sizing, renderer kernel
    time, and the accepted-evaluation harness before optimizing further.
-3. Revisit the training-progress console presentation now that the GPU-native
+4. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training
    compute and inference compute depend on actual dynamically sized batches, PR
@@ -338,7 +350,7 @@ Immediate PR sequence:
    capacity-limited stop states, evidence counts, physical throughput sample
    counts, accepted-only rungs, and provisional evaluation scores are clear in
    the console view.
-4. Rename or split `src/leibniz/observation_generation.py` only after the
+5. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is broader
    than the remaining contents, but a rename should follow the stable concepts
    that emerge from the generator cleanup rather than introduce churn during
@@ -364,10 +376,10 @@ Deferred but still relevant:
   Absolute and Relative unless a later PR explicitly defines a combined
   frontier frame.
 - Add richer Chess console affordances after the corpus/training path is no
-  longer fixture-sized. The sample generator view should eventually render
-  interactive chess boards for FEN-backed samples, and a later model-inspection
-  surface could let users play against submitted Chess models by applying the
-  same fixed move vocabulary and legal-action mask contract.
+  longer fixture-sized. Static FEN-backed board previews are now the immediate
+  direction; later work should make those boards interactive and could add a
+  model-inspection surface that lets users play against submitted Chess models
+  by applying the same fixed move vocabulary and legal-action mask contract.
 - Revisit fixed-width complexity windows once Chess is trainable. Digits uses
   dense `0.1` log2-cardinality windows, but Chess naturally exposes sparse
   exact cardinalities such as legal move counts. A future cleanup may let

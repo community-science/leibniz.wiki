@@ -131,12 +131,11 @@ fixed board tensors and target vectors over the global UCI move vocabulary for
 training/evaluation. The runner no longer requires every benchmark to expose
 Digits-specific materialization/formation concepts, while Digits remains a
 variable-shape materialized benchmark that requires a scale contract.
-The current Chess corpus PR expands the seed into a small KQK mate-in-one
-corpus across multiple legal-move-count complexity classes, validates legal
-moves and mate targets through the rules engine, adds a simple checked-in
-Chess architecture, preserves declared FEN observation ids in measurement
-evidence, and makes finite sparse curricula stop cleanly in training and
-accepted evaluation.
+PR #287 then expanded Chess into a small KQK mate-in-one corpus across
+multiple legal-move-count complexity classes, validates legal moves and mate
+targets through the rules engine, adds a simple checked-in Chess architecture,
+preserves declared FEN observation ids in measurement evidence, and makes
+finite sparse curricula stop cleanly in training and accepted evaluation.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 cardinality, exposed
@@ -167,12 +166,14 @@ does not allocate per-sample measurement records on the training hot path.
 Chess now uses that same generator call surface for both metadata and tensors:
 metadata previews expose FEN-backed samples, and runtime generation exposes
 fixed `18x8x8` board tensors plus target vectors over the global UCI move
-vocabulary. Core runner code should continue treating Digits image formation
-as one benchmark implementation of the tensor sample path, not as the shape of
-the benchmark protocol. Finite sparse benchmarks such as Chess may exhaust
-their benchmark-owned complexity candidates before the accepted-evaluation
-lookahead is satisfied; that should be a clean end of the available curriculum,
-not a runtime failure.
+vocabulary. The current corpus spans legal move counts `18`, `23`, `24`,
+`28`, `32`, and `33`, and the checked-in linear fixture has completed local
+train/evaluate smoke coverage. Core runner code should continue treating
+Digits image formation as one benchmark implementation of the tensor sample
+path, not as the shape of the benchmark protocol. Finite sparse benchmarks
+such as Chess may exhaust their benchmark-owned complexity candidates before
+the accepted-evaluation lookahead is satisfied; that should be a clean end of
+the available curriculum, not a runtime failure.
 
 PR #276 made training convergence score-based with a default
 `rung_competence_threshold` of `0.01`; PR #280 restored the default threshold

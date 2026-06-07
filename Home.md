@@ -176,6 +176,8 @@ visually inspectable.
 Materialization now emits benchmark result views for known benchmarks even
 when there are no model runs yet, so the console can show reference-only plots
 instead of an empty model-results state.
+Oracle points do not expand either plot axis; horizontal and vertical scaling
+remain determined only by measured, frontier, and provisional model points.
 
 Current state: the complexity and accepted-evaluation convergence contracts
 are in `main`. The shared curriculum coordinate is log2 sample cardinality,

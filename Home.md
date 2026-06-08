@@ -4,54 +4,22 @@ This wiki is informal development planning for an unstable research codebase.
 Items may be revised, reordered, split, or dropped as contracts become clearer.
 Authoritative behavior lives in the repository, tests, and accepted PRs.
 
-## Planning Conventions
+## How To Use This Page
 
-- Keep planning provisional and scoped to design direction.
-- Prefer PR-linked status over issue-style commitments while contracts are still moving.
-- Treat checked-in code, tests, and accepted pull requests as authoritative.
-- Use this page to preserve sprint intent that should not live in the main repository history.
-
-## Sprint Management Strategy
-
-Sprint plans should describe direction, sequencing, and exit criteria. They are
-not protocol authority. If a plan disagrees with the repository, the source,
-tests, accepted pull requests, and reviewed contracts win.
-
-Use sprints to keep work small enough to review:
-
-- Every implementation PR should establish or tighten a specific contract.
-- Every non-documentation PR should add or update tests for the contract it changes.
-- Public PR bodies should explain purpose, boundary, public surface, dependencies, tests, rationale, and design review.
-- PR body contribution terms must preserve the template text, but line wrapping
-  alone must not affect validation.
-- Before adding public surface, ask whether it can be private, generalized, deferred, or deleted.
-- Until a first stable release exists, do not add compatibility layers for removed or redesigned interfaces.
-- Do not create placeholder public artifacts merely to exercise layout or make tests concrete.
-
-Keep sprint state current but compact:
-
-- When sequencing or policy changes, update this page before continuing.
-- When a sprint closes, remove detailed sprint logs, old gap analyses, and closed-sprint plans.
-- Preserve current state, one rolling sprint list, durable decisions, and short PR-linked history.
-- Retire details that are now captured better by code, tests, or merged PR discussion.
-- The `Rolling Sprint` section is the only place that may sequence current or
-  next implementation work. Do not add parallel `active next`, `immediate
-  sequence`, roadmap, or backlog sections for current work; update or reorder
-  `Rolling Sprint` instead.
-
-Keep protocol design separate from implementation convenience:
-
-- Prefer typed, versioned, composable protocol records with explicit inputs, outputs, invariants, and composition behavior.
-- Leibniz is a protocol, not a platform; reference implementations demonstrate compliance but do not define the protocol by themselves.
-- Raw evidence should remain separate from derived interpretation. Leaderboards, frontiers, rankings, and dashboards are derived views.
-- Core protocol layers should be field-agnostic. Benchmark-specific concepts belong in benchmark-owned declarations or implementation.
-- Generated artifact formats should pass through explicit format funnels rather than ad hoc string handling.
-
-Keep operational state out of the source contract:
-
-- Local runs, checkpoints, generated working state, queues, caches, and local registries should remain ignored local output.
-- Public documentation should explain durable protocol or workflow facts, not every operational detail.
-- Planning should avoid hardcoding contributor-specific names, private coordination details, or temporary local paths.
+- Use the repository source, tests, and accepted pull requests as authority.
+  This page records design direction and next work only.
+- Keep exactly one current-work list: `Rolling Sprint`. Do not create parallel
+  roadmap, backlog, active-next, or immediate-sequence sections.
+- Update this page when sequencing or design constraints change. Remove stale
+  notes once code, tests, or PR discussion capture them better.
+- Every implementation PR should tighten a clear contract and test that
+  contract. Do not add compatibility layers for removed interfaces before a
+  first stable release.
+- Before adding public surface, ask whether it can be private, generalized,
+  deferred, or deleted. Do not add placeholder public artifacts just to make
+  layout or tests concrete.
+- Keep operational state out of durable planning. Local runs, checkpoints,
+  caches, generated working state, and private paths are not source contract.
 
 ## Current State
 
@@ -95,10 +63,7 @@ Current state in `main`:
 
 ## Rolling Sprint
 
-The active sprint is the Python benchmark implementation migration. This is
-the only current rolling sprint list. Item 1 is the next active step. Reorder
-this list as priorities change; do not create a second current-work tracker
-elsewhere on the page.
+Item 1 is the next active step. Reorder this list as priorities change.
 
 1. Improve the actual Chess representatives under the corrected
    sample-cardinality and single-Score contracts. Use the existing
@@ -109,54 +74,32 @@ elsewhere on the page.
    representative has a defensible sample-cardinality interpretation, console
    samples remain inspectable, and the implementation does not introduce a
    Chess-only runner path.
-2. Continue evidence-led performance work on the direct-batch Digits path under
-   real GPU-visible test execution. Account for runner overhead, gate
-   evaluation, checkpoint/progress writes, dynamic physical batch sizing,
-   renderer kernel time, and accepted-evaluation harness cost before optimizing.
-3. Revisit console data payload size and restart latency. First-page console
-   load should be cheap without hiding in-progress training state, accepted
-   evidence, or benchmark preview data needed for inspection.
-4. Refine benchmark-owned reference scaling curves. Decide whether benchmarks
-   need multiple named reference curves, whether training-compute references
-   belong in the same frame, and how the single Cost metric should be named
-   internally.
-5. Revisit training-progress console presentation. Confirm that selected
-   checkpoint, Score, Cost, inference diagnostics, accumulated training
-   compute, capacity-limited stop states, evidence counts, physical throughput,
-   accepted-only rungs, and provisional evaluation scores are clear.
-6. Rename or split `src/leibniz/observation_generation.py` only after the
-   generic sample/curriculum boundary is stable. Likely destinations are small
-   modules for sample sets, complexity requests, scoring/evaluation events, and
-   resource measurement records.
+2. Investigate console payload size and restart latency with measurements.
+   First-page console load should stay cheap without hiding in-progress
+   training state, accepted evidence, or benchmark preview data needed for
+   inspection. Exit criteria: identify the largest payload contributors and
+   either remove avoidable bulk or document the next concrete code change.
+3. Continue evidence-led performance work only from measured bottlenecks under
+   real device-visible execution. Account for runner overhead, gate evaluation,
+   checkpoint/progress writes, dynamic physical batch sizing, renderer time,
+   and accepted-evaluation harness cost before optimizing.
 
 ## Design Constraints
 
-- The user-facing benchmark implementation protocol must be extremely clean,
-  elegant, and intuitive. `benchmark.py` is the part of the codebase benchmark
-  authors and reviewers are most likely to read, so the public API should be
-  small, explicit, unsurprising, and straightforward to implement. Avoid clever
-  registration magic, sprawling inheritance hierarchies, implicit global state,
-  or boilerplate-heavy patterns that obscure what a benchmark does.
-- Minimize the number of benchmark-surface APIs. Each added method, record, or
-  protocol must justify its cognitive cost; prefer one coherent object or
-  operation with derived views over parallel APIs that users must keep in sync.
+- The user-facing benchmark implementation protocol must be clean, elegant,
+  and intuitive. `benchmark.py` is the part of the codebase benchmark authors
+  and reviewers are most likely to read, so the public API should be small,
+  explicit, unsurprising, and straightforward to implement.
+- Minimize benchmark-surface APIs. Prefer one coherent object or operation
+  with derived views over parallel APIs that users must keep in sync.
 - Keep one source of truth per fact. Requested shape, generated field type,
   outcome, complexity value, seed, generator version, and source identity
   should not be copied across parallel records; if a fact appears in more than
   one view, one view must be derived.
-- Every major surface in a benchmark definition should be meaningful on its
-  own. A data generator, validation source, curriculum, or scoring surface
-  should be something a user can inspect and use directly for scientific work,
-  not only through the benchmark train/evaluate harness.
-- Data generators are provisional scientific models of their domains. Their
-  interfaces should support the science loop of inspecting generated structure,
-  comparing it with observed reality, refining the generator, and then using
-  the refined generator in benchmark or non-benchmark workflows.
 - Benchmark surfaces own sample generation and domain adaptation. Core code
-  should not know how to draw Digits images, parse MNIST pixels, or build Chess
-  positions except through generic typed sample/evidence interfaces.
-- Benchmark APIs should make fast hot paths the default result of using the
-  ordinary interface. The same sample-generation operation should accept a
+  should not know how to draw Digits images, parse MNIST pixels, or build
+  Chess positions except through generic typed sample/evidence interfaces.
+- The ordinary sample-generation API should be the fast path. It must accept a
   requested output shape and return implementation-produced device-native
   outputs without materializing a Python object per sample.
 - Benchmark runners request complexity extent, not generator mechanics. The
@@ -167,12 +110,6 @@ elsewhere on the page.
   size, global move vocabulary size, available legal action count, and other
   task-interface facts are benchmark-private structure unless a benchmark
   explicitly includes them in generated sample cardinality.
-- Unsupported complexity intervals are represented by an empty generated
-  sample set, not by runner-side benchmark knowledge. A curriculum can request
-  a broad interval and let each benchmark decide whether it can realize any
-  samples in that interval. Score integrals account for unexpressible lower
-  ranges as full competence up to the first expressible rung, while advancing
-  past an expressible rung still requires measured above-chance competence.
 - Avoid redundant data-description APIs. If a generator returns a sample-set
   object, that object should be the source for requested shape, field
   availability/type, outcome, complexity value, and reproducibility
@@ -181,9 +118,6 @@ elsewhere on the page.
   fields.
 - Request shape is a parameter, not a different API. One sample-generation
   operation should cover scalar, vector, and tensor-shaped output requests.
-- Prefer composable objects over manager or factory layers. If `benchmark.py`
-  can expose a generator, validation source, curriculum, or scorer plainly,
-  avoid registries, implicit globals, and framework-like indirection.
 - Artifacts are consequences, not authority. JSON and views should be outputs of
   calculations, accepted evidence, or derived summaries, never a second
   implementation.
@@ -201,12 +135,6 @@ elsewhere on the page.
   runners, evaluation, reproducibility, or evidence should be typed fields on
   the request, sample set, or sample records rather than generic metadata
   pockets.
-- Names should match the scientific concept. Prefer names such as
-  `generator`, `sample_set`, `validation_source`, and `curriculum` over names
-  that expose implementation mechanics.
-- Every public API should have a direct user story. If a benchmark author or
-  researcher cannot use an API for a clear purpose in one sentence, the API is
-  probably premature.
 - Core benchmark APIs should focus on shared protocol information: outcome
   spaces, generated field typing, complexity requests, curriculum or
   evaluation gates, reproducibility facts, resource measurements, and durable
@@ -225,13 +153,3 @@ elsewhere on the page.
   version/split, digest/checksum, and parser/adaptation identity.
 - Validation scores should not affect accepted benchmark Score frontier status
   unless a new score frame is explicitly defined.
-- Avoid compatibility layers for old JSON-authoritative benchmark behavior once
-  a benchmark has migrated. During transition, cross-check generated JSON
-  against Python implementations instead of treating both as independent
-  sources of truth.
-
-## Completed Sprint: Source Layer Consolidation
-
-Closed in PRs #239-#244: source-layer cleanup consolidated duplicate helpers,
-centralized runtime dependencies, and retired unused proposal-era code without
-changing protocol semantics.

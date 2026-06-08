@@ -242,15 +242,36 @@ addition to measured/provisional/frontier points. These curves are derived
 views, not accepted evidence, and should remain benchmark-owned metadata
 projected through generic result materialization rather than runner-side
 knowledge about Digits or Chess.
-After PR #297, support20 Digits training completed with a training estimate of
-`9.3287`, but accepted evaluation produced Score `13.7385` after evaluating
-`3,320,525` samples across `13,668` sampled competence points up to complexity
-`13.7385` in about `261` seconds. That confirms two follow-up facts: the
-training estimate can still materially underpredict accepted evaluation, and
-the dense exact-cardinality Digits evaluation harness is doing too much work
-for routine iteration. The next active step is to redesign accepted evaluation
-sampling/integration so it keeps the competence-integral semantics while
-probing adaptively rather than evaluating every dense cardinality point.
+PR #298 then moved training and accepted evaluation onto representative
+complexity intervals instead of exhaustive dense cardinality points. The runner
+still renders exact benchmark candidates, but sampled-competence records carry
+the interval that each representative point owns for score integration.
+Skipped representable candidates are charged to the representative interval;
+genuinely unrepresentable schedule gaps remain free competence gaps.
+Production adaptive planning now requires direct benchmark lookup by
+`complexity_candidate_for_request` and must not walk dense benchmark schedules
+to reach a target complexity. That guard matters: during #298 validation,
+letting the planner fall back to dense Digits schedule scanning recreated the
+old candidate-generation bottleneck at high cardinalities. Accepted evaluation
+uses a coarse `1.0` complexity interval; training reuses the same bounded
+planner machinery with a finer `0.1` interval so models do not have to jump
+directly between much harder rungs. Accepted evaluation score chunks now use
+tensor targets directly and request per-sample metadata only for the final
+frontier measurement bundle.
+
+The #298 support20 Digits validation rerun exposed both the improvement and the
+remaining issues. With the corrected training ladder, support20 stopped after
+`17,056` steps rather than the earlier `136,096`-step run. The selected
+checkpoint had provisional Score `8.2516` at step `15,648`, while the terminal
+training estimate was `7.9792`. Accepted evaluation then completed quickly:
+`177` measurements, `5,253` score samples, about `1.12` recorded evaluation
+seconds, and accepted Score `9.3660`. This is much cheaper than the post-#297
+dense evaluation, but it also did not reproduce the old accepted Score around
+`13`. Treat the old `13.7385` result as suspect under the now-retired dense
+exact-cardinality/free-gap behavior. The remaining accepted-vs-provisional
+delta is about `+1.11`, and the evaluation frontier contains noisy near-chance
+high-complexity representatives; both should inform the next scoring-design
+PR.
 
 The runner has one generator call surface. Training requests metadata-free
 tensors through `Generator.__call__`; evidence, result materialization, and
@@ -413,17 +434,20 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Redesign accepted evaluation sampling for dense benchmark-owned curricula.
-   The post-#297 support20 Digits evaluation accepted Score `13.7385`, but did
-   so by evaluating `3,320,525` samples across `13,668` sampled competence
-   points in about `261` seconds. That is too expensive for routine local
-   iteration and is especially wasteful for Digits, where dense exact
-   cardinality points make many neighboring windows nearly redundant. Keep the
-   competence-integral semantics and confidence-gated accepted score contract,
-   but choose evaluation windows adaptively: dense where competence is changing
-   or uncertain, sparse/analytic across flat solved, failed, or empty intervals.
-   Add a lightweight evaluation progress/throughput artifact if needed so long
-   evaluations expose live work rather than only final bundle throughput.
+1. Make score construction an explicit adaptive numerical integration. PR #298
+   introduced representative intervals and removed the dense Digits schedule
+   scan bottleneck, but the score is still assembled indirectly from sampled
+   competence point records. The next PR should make the integration object
+   explicit: define the representable domain, the sampled intervals, each
+   interval's representative candidate(s), local competence estimates and
+   uncertainty, gap semantics, and the final integral. This should make it
+   harder to confuse benchmark-unrepresentable gaps with runner-skipped
+   representable intervals. It should also provide the natural place to adapt:
+   refine intervals where competence is changing, uncertain, or near chance;
+   keep sparse intervals where the model is clearly solved, clearly failed, or
+   where the benchmark declares no representable candidates. Keep candidate
+   generation bounded by direct benchmark lookup; do not reintroduce dense
+   cardinality walking as an implementation fallback.
 2. Improve the actual Chess representatives under the corrected
    sample-cardinality and single-Score contracts. PR #289 provides contiguous
    legal-move-count fixture coverage from `2` through `33`, PR #290 makes

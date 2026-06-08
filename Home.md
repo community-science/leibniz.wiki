@@ -248,6 +248,13 @@ then produced 191 measurements with accepted Score `9.2264` at Cost
 because accepted evaluation inspected farther complexity intervals than
 training did.
 
+Current PR: compact local result inspection should make result state cheap to
+review without materializing dense console payloads. The intended shape is a
+single compact benchmark result summary that reuses the normalized local run
+records but omits point arrays, console view models, model inspections, and
+integral term payloads. The same cleanup should remove obsolete derived
+projection/view protocol surfaces rather than preserving dead validators.
+
 Current state: the complexity, accepted-evaluation convergence, provisional
 score, oracle-reference, single-Score, single-Cost, and explicit integration
 contracts are in `main`. The shared curriculum coordinate is log2 sample
@@ -628,6 +635,14 @@ Deferred but still relevant:
 - Consider making result view materialization more incremental after durable
   evidence formats stabilize, but do not add caches or compatibility layers
   that allow unmeasured accepted evidence onto plots.
+
+Active next step after compact inspection:
+
+- Review the local result record layout around training summaries, evaluation
+  bundles, generated console views, and checkpoint references. The goal is to
+  make operator inspection and automation ergonomic without embedding
+  cumulative history in every checkpoint or requiring scripts to traverse
+  bulky console views for simple score/cost/status questions.
 
 Design constraints for the active migration:
 

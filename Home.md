@@ -209,19 +209,28 @@ resolve through the active result root during evaluation. Existing local
 training/evaluation artifacts that predate sampled `input_shape` cannot
 rematerialize under this contract and should be regenerated rather than patched
 with a run-level fallback.
+PR #298 introduced representative intervals and removed the dense Digits
+schedule scan bottleneck. PR #299 then made score and cost construction
+explicit integration records: sampled competence and compute-cost integrals now
+publish human-readable terms with interval bounds, density, width, contribution,
+and final value. Training estimates use the same explicit score-integral shape,
+local result records require `score_integral` and emit `cost_integral` where
+measurable, stale console payload caching is fingerprinted, and obsolete
+parallel score/cost basis fields and normalized view wrappers were removed.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
-score, oracle-reference, single-Score, and single-Cost contracts are in
-`main`. The shared curriculum coordinate is log2 sample cardinality, exposed through
-`ComplexityRequest`, `ComplexityValue`, and `ComplexityCandidate`. Benchmarks
-own their ordered complexity schedules and how to realize concrete complexity
-candidates. Digits treats cardinality as the number of possible generated
-digit image/label pairs available at the rung; its ten-label output head
-remains fixed benchmark-private task structure. Chess treats cardinality as
-the number of possible generated board/target-distribution samples available
-at the rung; its global UCI move vocabulary and per-position legal move set
-remain fixed benchmark-private task structure. Legal move counts are still
-useful Chess metadata for reviewing the corpus, but they are not the
+score, oracle-reference, single-Score, single-Cost, and explicit integration
+contracts are in `main`. The shared curriculum coordinate is log2 sample
+cardinality, exposed through `ComplexityRequest`, `ComplexityValue`, and
+`ComplexityCandidate`. Benchmarks own their ordered complexity schedules and
+how to realize concrete complexity candidates. Digits treats cardinality as
+the number of possible generated digit image/label pairs available at the
+rung; its ten-label output head remains fixed benchmark-private task
+structure. Chess treats cardinality as the number of possible generated
+board/target-distribution samples available at the rung; its global UCI move
+vocabulary and per-position legal move set remain fixed benchmark-private
+task structure. Legal move counts are still useful Chess metadata for
+reviewing the corpus, but they are not the
 score-integral cardinality. Seeds sample states from finite benchmark-owned
 sample spaces: for Digits this currently means a bounded set of digit identity
 and affine transform pairs, not off-grid continuous perturbations or new stroke
@@ -434,20 +443,21 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Make score construction an explicit adaptive numerical integration. PR #298
-   introduced representative intervals and removed the dense Digits schedule
-   scan bottleneck, but the score is still assembled indirectly from sampled
-   competence point records. The next PR should make the integration object
-   explicit: define the representable domain, the sampled intervals, each
-   interval's representative candidate(s), local competence estimates and
-   uncertainty, gap semantics, and the final integral. This should make it
-   harder to confuse benchmark-unrepresentable gaps with runner-skipped
-   representable intervals. It should also provide the natural place to adapt:
-   refine intervals where competence is changing, uncertain, or near chance;
-   keep sparse intervals where the model is clearly solved, clearly failed, or
-   where the benchmark declares no representable candidates. Keep candidate
+1. Make training and accepted evaluation adaptive around the explicit
+   integration object. PR #299 made the integral terms visible, but the runner
+   should now use that shape as the control surface: define the representable
+   domain, sampled intervals, representative candidate(s), local competence
+   estimates and uncertainty, gap semantics, and final integral in one clear
+   flow. Refine intervals where competence is changing, uncertain, or near
+   chance; keep sparse intervals where the model is clearly solved, clearly
+   failed, or where the benchmark declares no representable candidates. This
+   should reduce unnecessary Digits evaluation work without giving free
+   competence for runner-skipped representable intervals. Keep candidate
    generation bounded by direct benchmark lookup; do not reintroduce dense
-   cardinality walking as an implementation fallback.
+   cardinality walking as an implementation fallback. Validation for this PR
+   should include a real train/evaluate run, because the training provisional
+   score and accepted score need to remain comparable under the adaptive
+   integration policy.
 2. Improve the actual Chess representatives under the corrected
    sample-cardinality and single-Score contracts. PR #289 provides contiguous
    legal-move-count fixture coverage from `2` through `33`, PR #290 makes
@@ -481,7 +491,17 @@ Immediate PR sequence:
    reducing duplication and summarizing or lazily loading dense training
    histories/generated previews, without hiding in-progress training state or
    accepted evidence.
-5. Refine benchmark-owned reference scaling curves now that the first oracle
+5. Improve local result record ergonomics for humans and tools. Simple
+   questions like "what score did this run get?", "which checkpoint was
+   selected?", "how many points were evaluated?", or "what cost integral was
+   materialized?" should not require loading a huge benchmark view object or
+   dumping deeply nested console payloads. Add a compact, typed summary surface
+   or CLI inspection path derived from the authoritative training/evaluation
+   records and materialized views. Keep raw evidence separate from derived
+   views, but make the common scalar summary easy to query by run id,
+   architecture digest, model key, or benchmark without duplicating authority
+   across parallel records.
+6. Refine benchmark-owned reference scaling curves now that the first oracle
    overlay and integrated single-Cost axis are in place. The current Digits
    `H * W` and Chess legal-move-count references are intentionally dumb
    lower-order baselines. PR #296 projects these reference costs onto the
@@ -495,7 +515,7 @@ Immediate PR sequence:
    cardinality `1` at the benchmark's current 16x16 minimum canvas, so the
    first inference-cost point is `256` rather than a mathematical lower bound
    independent of render-frame policy.
-6. Revisit the training-progress console presentation now that the GPU-native
+7. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training
    compute and inference compute depend on actual dynamically sized batches, PR
@@ -507,7 +527,7 @@ Immediate PR sequence:
    capacity-limited stop states, evidence counts, physical throughput sample
    counts, accepted-only rungs, and provisional evaluation scores are clear in
    the console view.
-7. Rename or split `src/leibniz/observation_generation.py` only after the
+8. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is broader
    than the remaining contents, but a rename should follow the stable concepts
    that emerge from the generator cleanup rather than introduce churn during

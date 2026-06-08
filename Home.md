@@ -89,10 +89,6 @@ Current state in `main`:
   should stay a thin projection over authoritative training and evaluation
   records: selected-checkpoint facts and training-vs-accepted Score/Cost
   comparisons are derived views, not redundant summary artifacts.
-- Training protocol records do not persist physical batch-target hints or
-  duplicate provisional-score fields. Batch sizing is execution detail; Score
-  and Cost facts come from training estimates, selected checkpoints, accepted
-  evaluations, and derived comparisons.
 - Relative scoring, pairwise competition/rating, fixed sample-count knobs,
   hand-authored benchmark JSON authority, projection records, and view
   manifests are retired.

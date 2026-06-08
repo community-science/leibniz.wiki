@@ -89,6 +89,10 @@ Current state in `main`:
   should stay a thin projection over authoritative training and evaluation
   records: selected-checkpoint facts and training-vs-accepted Score/Cost
   comparisons are derived views, not redundant summary artifacts.
+- Training protocol records do not persist physical batch-target hints or
+  duplicate provisional-score fields. Batch sizing is execution detail; Score
+  and Cost facts come from training estimates, selected checkpoints, accepted
+  evaluations, and derived comparisons.
 - Relative scoring, pairwise competition/rating, fixed sample-count knobs,
   hand-authored benchmark JSON authority, projection records, and view
   manifests are retired.
@@ -105,7 +109,10 @@ elsewhere on the page.
    representative metadata to reduce obviously synthetic low-count positions,
    broaden target-piece motifs where feasible, and rerun local train/evaluate
    smoke coverage. Legal move count may guide corpus review but must not become
-   the score-axis cardinality again.
+   the score-axis cardinality again. Exit criteria: each supported complexity
+   representative has a defensible sample-cardinality interpretation, console
+   samples remain inspectable, and the implementation does not introduce a
+   Chess-only runner path.
 2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. Account for runner overhead, gate
    evaluation, checkpoint/progress writes, dynamic physical batch sizing,

@@ -217,6 +217,18 @@ and final value. Training estimates use the same explicit score-integral shape,
 local result records require `score_integral` and emit `cost_integral` where
 measurable, stale console payload caching is fingerprinted, and obsolete
 parallel score/cost basis fields and normalized view wrappers were removed.
+PR #300 then made accepted evaluation stop from explicit score-integral
+convergence rather than a fixed frontier-plus-lookahead rung count. Each
+accepted-evaluation rung still converges locally by accepted-mass confidence,
+but the outer curriculum now continues until the aggregate score-integral
+uncertainty is below a relative threshold and the model has shown enough
+consecutive post-frontier failures. Evaluation bundles now record
+`evaluation_protocol.integration_convergence`, throughput records distinguish
+runtime capacity from finite curriculum exhaustion, and the old fixed
+`_default_evaluation_frontier_lookahead_rungs` control is retired. A support20
+Digits validation run reproduced the same 17,056-step training trajectory and
+then accepted evaluation converged after 21 rungs, max complexity 20, accepted
+score about `9.1349`, without curriculum exhaustion.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
 score, oracle-reference, single-Score, single-Cost, and explicit integration
@@ -243,8 +255,8 @@ has a fixed evidence count and no longer uses training-discovered rung counts
 as hints. Evaluation samples each rung until the configured confidence gate is
 satisfied, accepted frontier selection requires confidence above chance, and
 accepted checkpoint evaluation keeps probing benchmark-owned complexity rungs
-until it has inspected the configured lookahead beyond the current confident
-frontier.
+until the score-integral convergence gate is satisfied, runtime capacity is
+reached, or the finite benchmark curriculum is exhausted.
 Physical batch size remains a runtime execution detail.
 Console result views can now include benchmark-owned reference curves in
 addition to measured/provisional/frontier points. These curves are derived
@@ -443,21 +455,19 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Make training and accepted evaluation adaptive around the explicit
-   integration object. PR #299 made the integral terms visible, but the runner
-   should now use that shape as the control surface: define the representable
-   domain, sampled intervals, representative candidate(s), local competence
-   estimates and uncertainty, gap semantics, and final integral in one clear
-   flow. Refine intervals where competence is changing, uncertain, or near
-   chance; keep sparse intervals where the model is clearly solved, clearly
-   failed, or where the benchmark declares no representable candidates. This
-   should reduce unnecessary Digits evaluation work without giving free
-   competence for runner-skipped representable intervals. Keep candidate
-   generation bounded by direct benchmark lookup; do not reintroduce dense
-   cardinality walking as an implementation fallback. Validation for this PR
-   should include a real train/evaluate run, because the training provisional
-   score and accepted score need to remain comparable under the adaptive
-   integration policy.
+1. Tighten the training provisional estimate around the same explicit
+   integration contract used by accepted evaluation. PR #300 made accepted
+   evaluation adaptive, but training still reports a provisional score and
+   max-inference-compute estimate over training-observed intervals. A follow-up
+   should make that limitation explicit in records and console presentation,
+   use the same integration evidence helpers where possible, and decide whether
+   training should opportunistically sample a small number of beyond-frontier
+   intervals for estimate calibration without making accepted evaluation depend
+   on training. The design constraint remains strict: no training-derived hint
+   can leak into accepted evaluation. This is also the natural place to add the
+   compact result/run inspection surface noted below, because humans need to
+   compare provisional and accepted scalar summaries without dumping dense
+   console view payloads.
 2. Improve the actual Chess representatives under the corrected
    sample-cardinality and single-Score contracts. PR #289 provides contiguous
    legal-move-count fixture coverage from `2` through `33`, PR #290 makes

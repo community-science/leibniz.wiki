@@ -69,11 +69,14 @@ Current state in `main`:
 
 Item 1 is the next active step. Reorder this list as priorities change.
 
-1. Investigate console payload size and restart latency with measurements.
-   First-page console load should stay cheap without hiding in-progress
-   training state, accepted evidence, or benchmark preview data needed for
-   inspection. Exit criteria: identify the largest payload contributors and
-   either remove avoidable bulk or document the next concrete code change.
+1. Measure console payload size and restart latency, then remove the largest
+   avoidable bulk from first-page load. In the same PR, fix Chess target
+   semantics so generated metadata, tensor targets, and accepted-event
+   evaluation use one contract for mate-in-one outcomes rather than recording
+   a multi-move target distribution while scoring only `sample.outcome_id`.
+   Exit criteria: measured before/after console payload and restart numbers,
+   plus tests that a Chess sample with multiple mating moves is trained or
+   scored according to the same target contract exposed by the generator.
 2. Continue evidence-led performance work only from measured bottlenecks under
    real device-visible execution. Account for runner overhead, gate evaluation,
    checkpoint/progress writes, dynamic physical batch sizing, renderer time,

@@ -15,6 +15,11 @@ Authoritative behavior lives in the repository, tests, and accepted PRs.
 - Every implementation PR should tighten a clear contract and test that
   contract. Do not add compatibility layers for removed interfaces before a
   first stable release.
+- For the current refactor sprint, implementation PRs should be net-deleting
+  lines of code. Delete obsolete code inside the change boundary first; if the
+  boundary is naturally additive, delete adjacent dead or redundant code that
+  the change makes easier to remove. Do not weaken tests, hide code movement,
+  or make cosmetic deletions just to satisfy the count.
 - Before adding public surface, ask whether it can be private, generalized,
   deferred, or deleted. Do not add placeholder public artifacts just to make
   layout or tests concrete.
@@ -73,15 +78,16 @@ Current state in `main`:
 
 Item 1 is the next active step. Reorder this list as priorities change.
 
-1. Run a measured training-hot-path profile on a current benchmark training
-   fixture using default convergence settings, then make the largest
-   evidence-backed code improvement that preserves the single generator API.
-   The measurement must separate sample generation/rendering, tensor transfer
-   or synchronization, forward/loss/backward/optimizer work, validation gate
-   cost, accepted-evaluation cost, checkpoint/progress writes, and dynamic
-   physical batch sizing. Exit criteria: before/after phase timings, calibrated
-   roofline percentage, and one concrete bottleneck removed or made
-   intentionally visible.
+1. Add source-level training-hot-path timing that runs through the ordinary
+   `leibniz benchmark train` path, then use it to remove one measured
+   bottleneck from a default-convergence training run. Use a checked-in
+   architecture fixture unless the PR first promotes a better deterministic
+   fixture into source. The timing record must separate sample generation,
+   tensor transfer or synchronization, forward/loss/backward/optimizer work,
+   validation gates, accepted-evaluation work, checkpoint/progress writes, and
+   dynamic physical batch sizing. Exit criteria: a net-deleting PR with
+   before/after phase timings, calibrated roofline percentage, and one
+   bottleneck removed or deliberately exposed as the next concrete target.
 2. Expand the Chess generator family beyond the first constrained
    corner-mate construction only after measuring the current console and runner
    behavior. The next Chess step should add new programmatic motifs, not a

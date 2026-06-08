@@ -229,6 +229,24 @@ runtime capacity from finite curriculum exhaustion, and the old fixed
 Digits validation run reproduced the same 17,056-step training trajectory and
 then accepted evaluation converged after 21 rungs, max complexity 20, accepted
 score about `9.1349`, without curriculum exhaustion.
+PR #301 then unified provisional training Cost with accepted/materialized Cost.
+Training estimates now publish `training_estimate.cost` and
+`training_estimate.cost_integral` from the same sampled-competence
+input-shape reconstruction path used by local result materialization, while
+`max_inference_compute` remains only a diagnostic resource detail. The PR did
+not add training lookahead: training Cost covers only intervals training has
+actually observed, and the only valid reason for training to inspect beyond its
+current frontier is to collect evidence about whether training should continue.
+The adjacent cleanup removed the obsolete `ComputeCostPoint` /
+`integrated_compute_cost_integral` API, consolidated sampled-competence record
+parsing on `CompetencePoint.from_sampled_record`, and removed stale
+`ViewManifest.cost_axes` metadata left over from the old multi-axis design.
+The support20 validation rerun selected step `15,648`, produced a provisional
+training Score `7.6375` at Cost `1,203,367,379.6619`, and accepted evaluation
+then produced 191 measurements with accepted Score `9.2264` at Cost
+`2,452,266,496.0`. That difference is expected under the current contract
+because accepted evaluation inspected farther complexity intervals than
+training did.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
 score, oracle-reference, single-Score, single-Cost, and explicit integration
@@ -263,6 +281,15 @@ addition to measured/provisional/frontier points. These curves are derived
 views, not accepted evidence, and should remain benchmark-owned metadata
 projected through generic result materialization rather than runner-side
 knowledge about Digits or Chess.
+The single Cost axis is now uniformly the bit-op compute-cost integral over
+observed sampled-competence intervals. Per-rung input shapes are recorded in
+sampled competence evidence; materialization reconstructs inference density by
+specializing the architecture to those input shapes and multiplying by the
+current 32-bit operation length. Run-level max inference compute remains useful
+throughput/resource metadata, but it is not a plotted x-coordinate. Training
+provisional Cost is intentionally limited to training-observed intervals;
+accepted evaluation is the authority for accepted Score/Cost and must not use
+training-discovered frontier hints.
 PR #298 then moved training and accepted evaluation onto representative
 complexity intervals instead of exhaustive dense cardinality points. The runner
 still renders exact benchmark candidates, but sampled-competence records carry
@@ -455,19 +482,19 @@ Constraints to preserve:
 
 Immediate PR sequence:
 
-1. Tighten the training provisional estimate around the same explicit
-   integration contract used by accepted evaluation. PR #300 made accepted
-   evaluation adaptive, but training still reports a provisional score and
-   max-inference-compute estimate over training-observed intervals. A follow-up
-   should make that limitation explicit in records and console presentation,
-   use the same integration evidence helpers where possible, and decide whether
-   training should opportunistically sample a small number of beyond-frontier
-   intervals for estimate calibration without making accepted evaluation depend
-   on training. The design constraint remains strict: no training-derived hint
-   can leak into accepted evaluation. This is also the natural place to add the
-   compact result/run inspection surface noted below, because humans need to
-   compare provisional and accepted scalar summaries without dumping dense
-   console view payloads.
+1. Improve local result record ergonomics for humans and tools. Simple
+   questions like "what score did this run get?", "which checkpoint was
+   selected?", "how many points were evaluated?", "what Cost integral was
+   materialized?", or "why did training/evaluation Cost differ?" should not
+   require loading a huge benchmark view object or dumping deeply nested
+   console payloads. Add a compact, typed summary surface or CLI inspection
+   path derived from authoritative training/evaluation records and
+   materialized views. Keep raw evidence separate from derived views, but make
+   common scalar summaries easy to query by run id, architecture digest, model
+   key, or benchmark without duplicating authority across parallel records.
+   This should also make the training-vs-accepted distinction explicit:
+   provisional training estimates cover training-observed intervals only, while
+   accepted evaluation may integrate farther.
 2. Improve the actual Chess representatives under the corrected
    sample-cardinality and single-Score contracts. PR #289 provides contiguous
    legal-move-count fixture coverage from `2` through `33`, PR #290 makes
@@ -501,17 +528,7 @@ Immediate PR sequence:
    reducing duplication and summarizing or lazily loading dense training
    histories/generated previews, without hiding in-progress training state or
    accepted evidence.
-5. Improve local result record ergonomics for humans and tools. Simple
-   questions like "what score did this run get?", "which checkpoint was
-   selected?", "how many points were evaluated?", or "what cost integral was
-   materialized?" should not require loading a huge benchmark view object or
-   dumping deeply nested console payloads. Add a compact, typed summary surface
-   or CLI inspection path derived from the authoritative training/evaluation
-   records and materialized views. Keep raw evidence separate from derived
-   views, but make the common scalar summary easy to query by run id,
-   architecture digest, model key, or benchmark without duplicating authority
-   across parallel records.
-6. Refine benchmark-owned reference scaling curves now that the first oracle
+5. Refine benchmark-owned reference scaling curves now that the first oracle
    overlay and integrated single-Cost axis are in place. The current Digits
    `H * W` and Chess legal-move-count references are intentionally dumb
    lower-order baselines. PR #296 projects these reference costs onto the
@@ -525,7 +542,7 @@ Immediate PR sequence:
    cardinality `1` at the benchmark's current 16x16 minimum canvas, so the
    first inference-cost point is `256` rather than a mathematical lower bound
    independent of render-frame policy.
-7. Revisit the training-progress console presentation now that the GPU-native
+6. Revisit the training-progress console presentation now that the GPU-native
    Digits path and score-based convergence have landed. PR #273 made training
    score estimates use the sampled-competence recipe, PR #275 made training
    compute and inference compute depend on actual dynamically sized batches, PR
@@ -537,7 +554,7 @@ Immediate PR sequence:
    capacity-limited stop states, evidence counts, physical throughput sample
    counts, accepted-only rungs, and provisional evaluation scores are clear in
    the console view.
-8. Rename or split `src/leibniz/observation_generation.py` only after the
+7. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is clearer. The current name is broader
    than the remaining contents, but a rename should follow the stable concepts
    that emerge from the generator cleanup rather than introduce churn during

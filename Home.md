@@ -39,6 +39,8 @@ Current state in `main`:
   than a finite FEN ladder. Runtime Chess batches render from global sample
   indexes through one tensor-first sparse piece-slot construction path, while
   full FEN/legal-move/preview records remain bounded inspection projections.
+  Chess console previews use representative sample cardinalities rather than
+  an exhaustive low-cardinality ladder.
 - Complexity is log2 sample cardinality: the number of possible generated
   `(input, output)` samples at a rung. Output-head size, legal-action set size,
   move vocabulary size, and valid label count are benchmark-private task
@@ -48,7 +50,9 @@ Current state in `main`:
   Accepted evaluation probes benchmark-owned complexity intervals until the
   score-integral convergence gate is satisfied, runtime capacity is reached,
   or a finite curriculum is exhausted. Training estimates and capacity-limited
-  evaluations are provisional.
+  evaluations are provisional. Finite-outcome evaluation scores the target
+  contract exposed by generated samples, including target distributions when
+  benchmarks provide them.
 - The visible Cost axis is a bit-op compute-cost integral over observed
   sampled-competence intervals. Per-rung input shapes are evidence; run-level
   maximum inference compute is diagnostic resource detail, not the plotted
@@ -69,19 +73,16 @@ Current state in `main`:
 
 Item 1 is the next active step. Reorder this list as priorities change.
 
-1. Measure console payload size and restart latency, then remove the largest
-   avoidable bulk from first-page load. In the same PR, fix Chess target
-   semantics so generated metadata, tensor targets, and accepted-event
-   evaluation use one contract for mate-in-one outcomes rather than recording
-   a multi-move target distribution while scoring only `sample.outcome_id`.
-   Exit criteria: measured before/after console payload and restart numbers,
-   plus tests that a Chess sample with multiple mating moves is trained or
-   scored according to the same target contract exposed by the generator.
-2. Continue evidence-led performance work only from measured bottlenecks under
-   real device-visible execution. Account for runner overhead, gate evaluation,
-   checkpoint/progress writes, dynamic physical batch sizing, renderer time,
-   and accepted-evaluation harness cost before optimizing.
-3. Expand the Chess generator family beyond the first constrained
+1. Run a measured training-hot-path profile on a current benchmark training
+   fixture using default convergence settings, then make the largest
+   evidence-backed code improvement that preserves the single generator API.
+   The measurement must separate sample generation/rendering, tensor transfer
+   or synchronization, forward/loss/backward/optimizer work, validation gate
+   cost, accepted-evaluation cost, checkpoint/progress writes, and dynamic
+   physical batch sizing. Exit criteria: before/after phase timings, calibrated
+   roofline percentage, and one concrete bottleneck removed or made
+   intentionally visible.
+2. Expand the Chess generator family beyond the first constrained
    corner-mate construction only after measuring the current console and runner
    behavior. The next Chess step should add new programmatic motifs, not a
    hand-authored corpus, and should keep sample cardinality as generated

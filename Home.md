@@ -84,8 +84,11 @@ Current state in `main`:
 - Console plots are derived views over accepted, provisional, frontier, and
   benchmark-owned reference points. Reference curves are not accepted evidence
   and do not expand plot axes.
-- `leibniz benchmark inspect` now provides a compact local summary for
-  score/cost/status questions without loading dense console payloads.
+- `leibniz benchmark inspect` provides a compact local summary for
+  score/cost/status questions without loading dense console payloads. Inspect
+  should stay a thin projection over authoritative training and evaluation
+  records: selected-checkpoint facts and training-vs-accepted Score/Cost
+  comparisons are derived views, not redundant summary artifacts.
 - Relative scoring, pairwise competition/rating, fixed sample-count knobs,
   hand-authored benchmark JSON authority, projection records, and view
   manifests are retired.
@@ -97,35 +100,28 @@ the only current rolling sprint list. Item 1 is the next active step. Reorder
 this list as priorities change; do not create a second current-work tracker
 elsewhere on the page.
 
-1. Review local result record ergonomics now that compact inspection exists.
-   Simple questions like "what score did this run get?", "which checkpoint was
-   selected?", "how many points were evaluated?", "what Cost integral was
-   materialized?", or "why did training/evaluation Cost differ?" should not
-   require loading bulky console views or deeply nested checkpoint artifacts.
-   Prefer deleting or consolidating stale record surfaces before adding new
-   helpers, and keep compact summaries derived from authoritative evidence.
-2. Improve the actual Chess representatives under the corrected
+1. Improve the actual Chess representatives under the corrected
    sample-cardinality and single-Score contracts. Use the existing
    representative metadata to reduce obviously synthetic low-count positions,
    broaden target-piece motifs where feasible, and rerun local train/evaluate
    smoke coverage. Legal move count may guide corpus review but must not become
    the score-axis cardinality again.
-3. Continue evidence-led performance work on the direct-batch Digits path under
+2. Continue evidence-led performance work on the direct-batch Digits path under
    real GPU-visible test execution. Account for runner overhead, gate
    evaluation, checkpoint/progress writes, dynamic physical batch sizing,
    renderer kernel time, and accepted-evaluation harness cost before optimizing.
-4. Revisit console data payload size and restart latency. First-page console
+3. Revisit console data payload size and restart latency. First-page console
    load should be cheap without hiding in-progress training state, accepted
    evidence, or benchmark preview data needed for inspection.
-5. Refine benchmark-owned reference scaling curves. Decide whether benchmarks
+4. Refine benchmark-owned reference scaling curves. Decide whether benchmarks
    need multiple named reference curves, whether training-compute references
    belong in the same frame, and how the single Cost metric should be named
    internally.
-6. Revisit training-progress console presentation. Confirm that selected
+5. Revisit training-progress console presentation. Confirm that selected
    checkpoint, Score, Cost, inference diagnostics, accumulated training
    compute, capacity-limited stop states, evidence counts, physical throughput,
    accepted-only rungs, and provisional evaluation scores are clear.
-7. Rename or split `src/leibniz/observation_generation.py` only after the
+6. Rename or split `src/leibniz/observation_generation.py` only after the
    generic sample/curriculum boundary is stable. Likely destinations are small
    modules for sample sets, complexity requests, scoring/evaluation events, and
    resource measurement records.

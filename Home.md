@@ -35,6 +35,10 @@ Current state in `main`:
 - There is one sample-generation call surface. Training requests tensor-native
   metadata-free batches; evidence, materialization, and console previews ask
   for inspectable records from the same generator path.
+- Chess now uses a deterministic indexed mate-in-one generator family rather
+  than a finite FEN ladder. Runtime Chess batches render from global sample
+  indexes through one tensor-first sparse piece-slot construction path, while
+  full FEN/legal-move/preview records remain bounded inspection projections.
 - Complexity is log2 sample cardinality: the number of possible generated
   `(input, output)` samples at a rung. Output-head size, legal-action set size,
   move vocabulary size, and valid label count are benchmark-private task
@@ -65,24 +69,20 @@ Current state in `main`:
 
 Item 1 is the next active step. Reorder this list as priorities change.
 
-1. Improve the actual Chess representatives under the corrected
-   sample-cardinality and single-Score contracts. Use the existing
-   representative metadata to reduce obviously synthetic low-count positions,
-   broaden target-piece motifs where feasible, and rerun local train/evaluate
-   smoke coverage. Legal move count may guide corpus review but must not become
-   the score-axis cardinality again. Exit criteria: each supported complexity
-   representative has a defensible sample-cardinality interpretation, console
-   samples remain inspectable, and the implementation does not introduce a
-   Chess-only runner path.
-2. Investigate console payload size and restart latency with measurements.
+1. Investigate console payload size and restart latency with measurements.
    First-page console load should stay cheap without hiding in-progress
    training state, accepted evidence, or benchmark preview data needed for
    inspection. Exit criteria: identify the largest payload contributors and
    either remove avoidable bulk or document the next concrete code change.
-3. Continue evidence-led performance work only from measured bottlenecks under
+2. Continue evidence-led performance work only from measured bottlenecks under
    real device-visible execution. Account for runner overhead, gate evaluation,
    checkpoint/progress writes, dynamic physical batch sizing, renderer time,
    and accepted-evaluation harness cost before optimizing.
+3. Expand the Chess generator family beyond the first constrained
+   corner-mate construction only after measuring the current console and runner
+   behavior. The next Chess step should add new programmatic motifs, not a
+   hand-authored corpus, and should keep sample cardinality as generated
+   `(input, output)` count rather than legal-move count.
 
 ## Design Constraints
 

@@ -248,12 +248,16 @@ then produced 191 measurements with accepted Score `9.2264` at Cost
 because accepted evaluation inspected farther complexity intervals than
 training did.
 
-Current PR: compact local result inspection should make result state cheap to
-review without materializing dense console payloads. The intended shape is a
-single compact benchmark result summary that reuses the normalized local run
-records but omits point arrays, console view models, model inspections, and
-integral term payloads. The same cleanup should remove obsolete derived
-projection/view protocol surfaces rather than preserving dead validators.
+PR #302 then added compact local result inspection and removed obsolete
+derived-view protocol code. `leibniz benchmark inspect` now emits a canonical
+`leibniz.local-benchmark-result-summary` document from the same normalized run
+records used by console result materialization, but omits dense console
+payloads such as point arrays, console view models, model inspections, sampled
+integral terms, and embedded training-comparison point series. The adjacent
+cleanup deleted the old `projection_records` and `view_manifests` modules,
+their CLI validators, and their authority-index coupling. Authority indexes
+remain generic artifact/dependency indexes rather than knowing about retired
+derived view records.
 
 Current state: the complexity, accepted-evaluation convergence, provisional
 score, oracle-reference, single-Score, single-Cost, and explicit integration
@@ -636,13 +640,16 @@ Deferred but still relevant:
   evidence formats stabilize, but do not add caches or compatibility layers
   that allow unmeasured accepted evidence onto plots.
 
-Active next step after compact inspection:
+Active next step:
 
 - Review the local result record layout around training summaries, evaluation
-  bundles, generated console views, and checkpoint references. The goal is to
-  make operator inspection and automation ergonomic without embedding
-  cumulative history in every checkpoint or requiring scripts to traverse
-  bulky console views for simple score/cost/status questions.
+  bundles, generated console views, checkpoint references, and compact
+  inspection summaries. The goal is to make operator inspection and automation
+  ergonomic without embedding cumulative history in every checkpoint, requiring
+  scripts to traverse bulky console views for simple score/cost/status
+  questions, or adding parallel summary formats that can drift from accepted
+  evidence. Prefer deletion or consolidation of stale record surfaces before
+  adding new convenience helpers.
 
 Design constraints for the active migration:
 

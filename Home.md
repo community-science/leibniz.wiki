@@ -40,6 +40,11 @@ Current state in `main`:
 - There is one sample-generation call surface. Training requests tensor-native
   metadata-free batches; evidence, materialization, and console previews ask
   for inspectable records from the same generator path.
+- Tensor sample construction now uses benchmark-owned element programs. Benchmark
+  code owns scalar field/target semantics; `tensor_runtime.py` owns coordinate
+  lifting, parameter placement, tiling, compilation, caching, synchronization,
+  and fallback execution. Core runtime code should not know about Digits curves,
+  Chess piece placement, or benchmark-specific targets.
 - Chess now uses a deterministic indexed mate-in-one generator family rather
   than a finite FEN ladder. Runtime Chess batches render from global sample
   indexes through one tensor-first sparse piece-slot construction path, while
@@ -70,6 +75,9 @@ Current state in `main`:
   should stay a thin projection over authoritative training and evaluation
   records: selected-checkpoint facts and training-vs-accepted Score/Cost
   comparisons are derived views, not redundant summary artifacts.
+- `leibniz benchmark profile` emits a compact operator profile for tensor-backed
+  sample formation. It is diagnostic surface only; ordinary training and
+  evaluation behavior remain authoritative for scientific results.
 - Relative scoring, pairwise competition/rating, fixed sample-count knobs,
   hand-authored benchmark JSON authority, projection records, and view
   manifests are retired.
@@ -80,14 +88,16 @@ Item 1 is the next active step. Reorder this list as priorities change.
 
 1. Add source-level training-hot-path timing that runs through the ordinary
    `leibniz benchmark train` path, then use it to remove one measured
-   bottleneck from a default-convergence training run. Use a checked-in
-   architecture fixture unless the PR first promotes a better deterministic
-   fixture into source. The timing record must separate sample generation,
-   tensor transfer or synchronization, forward/loss/backward/optimizer work,
-   validation gates, accepted-evaluation work, checkpoint/progress writes, and
-   dynamic physical batch sizing. Exit criteria: a net-deleting PR with
-   before/after phase timings, calibrated roofline percentage, and one
-   bottleneck removed or deliberately exposed as the next concrete target.
+   non-renderer bottleneck from a default-convergence training run. The tensor
+   formation operator profiler already covers renderer internals; this step
+   should account for end-to-end training time across sample generation,
+   synchronization, forward/loss/backward/optimizer work, validation gates,
+   accepted-evaluation work, checkpoint/progress writes, and dynamic physical
+   batch sizing. Use a checked-in architecture fixture unless the PR first
+   promotes a better deterministic fixture into source. Exit criteria: a
+   net-deleting PR with before/after phase timings, calibrated roofline context,
+   and one bottleneck removed or deliberately exposed as the next concrete
+   target.
 2. Expand the Chess generator family beyond the first constrained
    corner-mate construction only after measuring the current console and runner
    behavior. The next Chess step should add new programmatic motifs, not a

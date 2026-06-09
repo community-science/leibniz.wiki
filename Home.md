@@ -59,10 +59,11 @@ Current state in `main`:
 - Accepted benchmark Score is a sampled-competence integral over complexity.
   Accepted evaluation probes benchmark-owned complexity intervals until the
   score-integral convergence gate is satisfied, runtime capacity is reached,
-  or a finite curriculum is exhausted. Training estimates and capacity-limited
-  evaluations are provisional. Finite-outcome evaluation scores the target
-  contract exposed by generated samples, including target distributions when
-  benchmarks provide them.
+  or a finite curriculum is exhausted. The frontier is a contiguous competence
+  ladder: later above-chance rungs do not bridge over an earlier failed rung.
+  Training estimates and capacity-limited evaluations are provisional.
+  Finite-outcome evaluation scores the target contract exposed by generated
+  samples, including target distributions when benchmarks provide them.
 - The visible Cost axis is a bit-op compute-cost integral over observed
   sampled-competence intervals. Per-rung input shapes are evidence; run-level
   maximum inference compute is diagnostic resource detail, not the plotted
@@ -86,23 +87,36 @@ Current state in `main`:
 
 Item 1 is the next active step. Reorder this list as priorities change.
 
-1. Add source-level training-hot-path timing that runs through the ordinary
-   `leibniz benchmark train` path, then use it to remove one measured
-   non-renderer bottleneck from a default-convergence training run. The tensor
-   formation operator profiler already covers renderer internals; this step
-   should account for end-to-end training time across sample generation,
-   synchronization, forward/loss/backward/optimizer work, validation gates,
-   accepted-evaluation work, checkpoint/progress writes, and dynamic physical
-   batch sizing. Use a checked-in architecture fixture unless the PR first
-   promotes a better deterministic fixture into source. Exit criteria: a
-   net-deleting PR with before/after phase timings, calibrated roofline context,
-   and one bottleneck removed or deliberately exposed as the next concrete
-   target.
-2. Expand the Chess generator family beyond the first constrained
-   corner-mate construction only after measuring the current console and runner
-   behavior. The next Chess step should add new programmatic motifs, not a
-   hand-authored corpus, and should keep sample cardinality as generated
-   `(input, output)` count rather than legal-move count.
+1. Remove the measured Digits training target-construction bottleneck from the
+   ordinary `Generator.__call__` tensor path. The current target tensor phase is
+   much slower than image tensor rendering and model forward/backward work.
+   Collapse or delete the redundant target-generation machinery so tensor-mode
+   Digits batches derive labels from the same benchmark-owned sample address
+   calculation used by the field tensor path, without materializing per-sample
+   Python records. Exit criteria: a net-deleting PR with a focused target-parity
+   test, default-convergence MPS before/after timings, and target construction
+   no longer dominating Digits training generation.
+2. Remove the measured Chess tensor-generation bottleneck from the ordinary
+   `Generator.__call__` tensor path. Confirm tensor-mode Chess generation does
+   not touch FEN/legal-move/preview metadata, then delete or collapse any
+   remaining Python-side work in the sparse board/target construction path.
+   Exit criteria: a net-deleting PR with Chess tensor/metadata parity coverage
+   and default-convergence MPS timing showing training generation materially
+   closer to model forward/backward cost.
+3. If training remains generation-bound after Items 1 and 2, make the next PR a
+   source-level timing/roofline cleanup rather than a feature PR. The tensor
+   formation operator profiler already covers renderer internals; ordinary
+   `leibniz benchmark train` timing should expose enough phase detail to
+   identify whether the remaining bottleneck is sample-index math, tensor
+   program dispatch, device synchronization, checkpoint/progress writes,
+   validation gates, accepted-evaluation work, or dynamic physical batch
+   sizing.
+4. Expand the Chess generator family beyond the first constrained
+   corner-mate construction only after the current tensor path is fast enough
+   to measure new motifs honestly. The next Chess content step should add new
+   programmatic motifs, not a hand-authored corpus, and should keep sample
+   cardinality as generated `(input, output)` count rather than legal-move
+   count.
 
 ## Design Constraints
 
